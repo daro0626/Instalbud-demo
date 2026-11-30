@@ -1,0 +1,268 @@
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs';
+import { PRODUCTS, marketPrice, PRICE_DATE } from './catalog-data.mjs';
+
+const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
+const select = (id, label, options, when) => ({ id, label, options, when });
+const number = (id, label, min, max, step, unit, hint, when) => ({ id, label, min, max, step, unit, hint, when });
+const yesNo = [['no','Nie'],['yes','Tak']];
+const frame = v => SYSTEMS[v.system].profiles;
+const forRoom = v => v.method === 'room';
+
+const fields = {
+  gk: [
+    select('system','System i liczba warstw',labelOptions(SYSTEMS)),
+    select('board','Rodzaj i format płyty',labelOptions(BOARDS)),
+    number('length','Długość ściany',1,25,.01,'m','Zmierz poziomo między ścianami bocznymi.'),
+    number('height','Wysokość ściany',1.8,3,.01,'m','Od gotowej podłogi do stropu.'),
+    select('spacing','Rozstaw osiowy profili',[],frame),
+    number('uneven','Nierówność podłoża',0,20,1,'mm','Zmierz odchyłkę łatą. Większe nierówności wymagają innego rozwiązania.',v=>!frame(v)),
+    select('insulation','Wypełnienie z wełny',yesNo,frame),
+  ],
+  floor: [
+    select('product','Rodzaj podłogi i produkt',labelOptions(FLOORS)),
+    number('length','Długość pomieszczenia',1,30,.01,'m'), number('width','Szerokość pomieszczenia',1,30,.01,'m'),
+    select('direction','Kierunek układania',[['long','Wzdłuż długości'],['cross','W poprzek']]),
+    number('doors','Suma odcinków bez listew',0,20,.01,'m','Dodaj szerokości otworów drzwiowych i odcinki za zabudową.'),
+    select('heated','Ogrzewanie podłogowe',yesNo), select('damp','Podwyższona wilgotność',yesNo),
+  ],
+  facade: [
+    select('eps','Grubość płyt EPS',[['eps10','10 cm · 3 m²/paczka'],['eps15','15 cm · 2 m²/paczka'],['eps20','20 cm · 1,5 m²/paczka']]),
+    number('perimeter','Obwód ocieplanych ścian',4,200,.1,'m','Zsumuj długości kolejnych ścian.'),
+    number('height','Średnia wysokość',1,15,.01,'m','Szczyt trójkątny możesz przeliczyć na równoważne pole.'),
+    number('openings','Suma pól okien i drzwi',0,600,.1,'m²','Dla prostokąta pomnóż szerokość przez wysokość.'),
+    number('returns','Powierzchnia wykończenia ościeży',0,80,.1,'m²'),
+    number('corners','Długość narożników',0,150,.1,'m'),
+    number('fixings','Łączniki według projektu',4,12,1,'szt./m²'),
+  ],
+  roof: [
+    select('shape','Kształt dachu',[['single','Jednospadowy'],['gable','Dwuspadowy'],['hip','Czterospadowy · równy kąt połaci']]),
+    select('product','Rodzaj pokrycia',labelOptions(ROOFS)),
+    number('length','Długość budynku',2,30,.01,'m','W kopertowym podaj dłuższą stronę.'),
+    number('width','Szerokość budynku',2,20,.01,'m'),
+    number('overhang','Wysięg okapu i szczytu',0,1,.01,'m','Występ liczony poziomo, po obu stronach.'),
+    select('method','Jak znasz nachylenie?',[['angle','Mam kąt z projektu'],['rise','Mam wysokość i szerokość']]),
+    number('angle','Kąt nachylenia',9,60,.1,'°','Kąt względem poziomu.',v=>v.method==='angle'),
+    number('rise','Pionowy wznios połaci',.1,12,.01,'m','Wysokość od poziomu okapu do górnej krawędzi połaci.',v=>v.method==='rise'),
+  ],
+  paint: [
+    select('product','Farba do wnętrz',labelOptions(PAINTS)),
+    select('method','Pomiar powierzchni',[['area','Znam łączną powierzchnię'],['room','Oblicz z wymiarów pokoju']]),
+    number('area','Powierzchnia do malowania',.5,2000,.1,'m²','Po odjęciu okien i drzwi.',v=>!forRoom(v)),
+    number('length','Długość pokoju',1,40,.01,'m','',forRoom), number('width','Szerokość pokoju',1,40,.01,'m','',forRoom),
+    number('height','Wysokość pokoju',1.8,10,.01,'m','',forRoom),
+    number('openings','Suma pól okien i drzwi',0,200,.1,'m²','',forRoom),
+    select('ceiling','Uwzględnij sufit',yesNo,forRoom),
+    number('coats','Liczba warstw',1,4,1,'warstwy'),
+    number('coverage','Wydajność na warstwę',3,18,.1,'m²/l','Domyślnie według danych producenta. Wpisz wynik próby na swoim podłożu.'),
+    select('primer','Dodaj grunt',yesNo),
+  ],
+};
+const reserveField = number('reserve','Zapas materiału',0,30,1,'%','Uwzględnij docinki, odpad i warunki montażu.');
+const openingFields = [
+  number('width','Szerokość',.2,1.8,.01,'m'), number('height','Wysokość',.2,2.5,.01,'m'),
+  number('x','Od lewej krawędzi',.1,25,.01,'m'), number('y','Od podłogi',0,3,.01,'m','Zero dla drzwi.'),
+];
+const html = value => String(value).replace(/[&<>"']/g,char=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
+const attr = (name,value) => value === undefined ? '' : ` ${name}="${html(value)}"`;
+const load = key => { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } };
+const save = (key, value) => { try { sessionStorage.setItem(key,JSON.stringify(value)); } catch { /* Optional. */ } };
+const parse = str => str.trim() ? Number(str.replace(',','.')) : NaN;
+
+function mount(owner) {
+  const type = owner.dataset.planner;
+  const form = owner.querySelector('.planner-controls');
+  const output = owner.querySelector('.planner-result');
+  const status = owner.querySelector('.planner-live');
+  const key = 'ib-v2-plan-' + type;
+  let values = { ...defaults[type], ...(type === 'gk' ? { openings: [] } : {}), ...load(key) };
+  let prices = load('ib-v2-prices') || {};
+  let plan;
+  const valueFor = code => Object.hasOwn(prices,code) ? prices[code] : marketPrice(code);
+
+  function control(field, inputValue, suffix = '') {
+    const id = 'p-' + field.id + suffix;
+    const hint = field.hint ? `<small id="${id}-hint">${html(field.hint)}</small>` : '';
+    if (field.options) {
+      const options = field.id === 'spacing' ? SYSTEMS[values.system].spacings.map(n=>[n,decimal(n*1000)+' mm']) : field.options;
+      return `<div class="parameter"><label for="${id}">${html(field.label)}</label><select id="${id}" data-param="${field.id}">${options.map(([value,name])=>`<option value="${html(value)}"${String(value)===String(inputValue) ? ' selected' : ''}>${html(name)}</option>`).join('')}</select></div>`;
+    }
+    const bounded = Math.min(field.max,Math.max(field.min,Number(inputValue) || field.min));
+    const fill = (bounded-field.min)*100/(field.max-field.min);
+    const group = suffix ? ` data-opening="${suffix.slice(1)}"` : '';
+    const description = field.hint ? attr('aria-describedby',id+'-hint') : '';
+    return `<div class="parameter parameter-slider">
+      <label id="${id}-label" for="${id}">${html(field.label)}</label>
+      <span class="exact"><input id="${id}" data-param="${field.id}"${group} type="number" inputmode="decimal" min="${field.min}" max="${field.max}" step="${field.step}" value="${Number.isFinite(inputValue)?inputValue:''}"${description}><span>${html(field.unit)}</span></span>
+      <input type="range" min="${field.min}" max="${field.max}" step="${field.step}" value="${bounded}" style="--fill:${fill}%" aria-labelledby="${id}-label" aria-valuetext="${decimal(bounded)} ${html(field.unit)}" data-param="${field.id}"${group}${description}>
+      <div class="bounds" aria-hidden="true"><span>${decimal(field.min)} ${html(field.unit)}</span><span>${decimal(field.max)} ${html(field.unit)}</span></div>${hint}
+    </div>`;
+  }
+
+  function buildControls(focusId) {
+    const currentFields = [...fields[type],reserveField].filter(field=>!field.when || field.when(values));
+    const openingList = type === 'gk' ? `<fieldset class="opening-list"><legend>Otwory w ścianie</legend>${values.openings.map((item,index)=>`<div class="opening"><div class="opening-title"><h3>Otwór ${index+1}</h3><button type="button" class="link-btn" data-remove="${index}" aria-label="Usuń otwór ${index+1}">Usuń</button></div>${openingFields.map(field=>control(field,item[field.id],'-'+index)).join('')}</div>`).join('')}<button class="btn btn-line btn-sm" type="button" data-add${values.openings.length >=5?' disabled':''}>Dodaj otwór</button></fieldset>` : '';
+    form.innerHTML = currentFields.map(field=>control(field,values[field.id])).join('') + openingList + '<button type="button" class="link-btn" data-reset>Przywróć dane przykładowe</button>';
+    if (focusId) form.querySelector('#'+CSS.escape(focusId))?.focus();
+  }
+
+  function syncRange(input,value,unit) {
+    if (Number.isFinite(value)) input.value=value;
+    const rangeValue=input.valueAsNumber;
+    input.style.setProperty('--fill',`${(rangeValue-Number(input.min))*100/(Number(input.max)-Number(input.min))}%`);
+    input.setAttribute('aria-valuetext',`${decimal(rangeValue)} ${unit}`);
+  }
+  form.addEventListener('submit', event=>event.preventDefault());
+  form.addEventListener('input', event=>{
+    const input=event.target;
+    const id=input.dataset.param;
+    if (!id) return;
+    if (input.tagName === 'SELECT') {
+      values[id]=id==='spacing'?Number(input.value):input.value;
+      if (id==='system') {
+        const choices=SYSTEMS[values.system].spacings;
+        if (!choices.includes(values.spacing)) values.spacing=choices[0] || .6;
+        buildControls(input.id);
+      }
+      if (id==='method') buildControls(input.id);
+      if (id==='product' && type==='paint') {
+        values.coverage=PAINTS[values.product].capacity;
+        buildControls(input.id);
+      }
+    } else {
+      const value=parse(input.value);
+      const group=input.closest('.parameter');
+      const parent=input.dataset.opening===undefined?values:values.openings[Number(input.dataset.opening)];
+      parent[id]=value;
+      if (input.type==='range') group.querySelector('input[type="number"]').value=input.value;
+      syncRange(group.querySelector('[type="range"]'),value,group.querySelector('.exact span').textContent);
+    }
+    update();
+  });
+  form.addEventListener('click', event=>{
+    const button=event.target.closest('button');
+    if (!button) return;
+    const index=button.dataset.remove;
+    if (index!==undefined) values.openings.splice(Number(index),1);
+    else if (button.hasAttribute('data-add')) {
+      values.openings.push({width: .9,height:Math.min(2.05,values.height-.1),x: Math.min(values.length-.2,.6+values.openings.length*1.1),y:0});
+    } else if (button.hasAttribute('data-reset')) {
+      values={...defaults[type],...(type==='gk'?{openings:[]}: {})};
+    } else return;
+    buildControls(index!==undefined || button.hasAttribute('data-add') ? 'p-width-'+(values.openings.length-1) : 'p-'+fields[type][0].id);
+    update();
+  });
+
+  function costTable(rows) {
+    const { items }=cost(rows,valueFor);
+    return `<table class="basket"><caption>Lista zakupów · ceny brutto w PLN</caption><thead><tr><th scope="col">Materiał i opakowanie</th><th scope="col">Potrzeba</th><th scope="col">Kup</th><th scope="col">Cena brutto</th><th scope="col">Wartość</th></tr></thead><tbody>${items.map(row=>{
+      const item=PRODUCTS[row.code];
+      return `<tr data-row="${row.code}"><th scope="row"><a href="katalog.html#${row.code}">${html(item.name)}</a><small>${html(item.pack)}</small></th><td data-label="Potrzeba">${decimal(row.requirement)} ${row.unit}</td><td data-label="Kup"><strong>${decimal(row.quantity)}</strong></td><td data-label="Cena brutto"><input type="number" inputmode="decimal" min="0" max="100000" step=".01" data-price="${row.code}" aria-label="Cena brutto · ${html(item.name)}" value="${row.price??''}" placeholder="—"></td><td data-label="Wartość" class="row-total">${row.value===null?'—':pln(row.value)}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  }
+
+  function refreshTotals() {
+    const summary=cost(plan.rows,valueFor);
+    for(const item of summary.items) {
+      output.querySelector(`[data-row="${item.code}"] .row-total`).textContent=item.value===null?'—':pln(item.value);
+    }
+    output.querySelector('.sum-value').textContent=summary.missing===summary.items.length?'—':pln(summary.total);
+    output.querySelector('.sum-label').textContent=summary.missing ? `Suma częściowa · brak cen: ${summary.missing}` : 'Razem brutto';
+    for (const [i,variant] of (plan.comparisons||[]).entries()) {
+      const compare=cost(variant.rows,valueFor);
+      output.querySelector(`[data-compare="${i}"] .comparison-cost`).textContent=compare.missing ? pln(compare.total)+' · częściowo' : pln(compare.total);
+    }
+    status.textContent=`${plan.rows.length} pozycji. ${summary.missing ? `Suma częściowa ${pln(summary.total)}. Brak cen: ${summary.missing}.` : `Razem ${pln(summary.total)}.`}`;
+    return summary;
+  }
+
+  function update() {
+    save(key,values);
+    try { plan=calculate(type,values); }
+    catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      plan=null;
+      output.innerHTML=`<p class="planner-error" role="alert">${html(error.message)}</p>`;
+      status.textContent='Sprawdź dane w formularzu.';
+      return;
+    }
+    const compare=plan.comparisons ? `<div class="comparison"><h3>Porównanie podłóg w tym samym pomieszczeniu</h3><ul>${plan.comparisons.map((v,i)=>`<li data-compare="${i}"${v.selected?' class="chosen"':''}><span>${html(v.name)}${v.selected?' · wybrano':''}</span><strong class="comparison-cost"></strong></li>`).join('')}</ul></div>` : '';
+    output.innerHTML=`<div class="planner-metrics">${plan.metrics.map(([label,value,unit])=>`<div><span>${html(label)}</span><strong>${decimal(value)} ${unit}</strong></div>`).join('')}</div>
+      <figure class="scheme">${draw(plan.diagram)}<figcaption>Schemat wymiarów i układu materiału. ${html(plan.note)}</figcaption></figure>
+      ${costTable(plan.rows)}<div class="planner-total"><div><span class="sum-label"></span><strong class="sum-value"></strong></div><div class="row"><button class="btn btn-line btn-sm" data-csv>Pobierz CSV</button><a class="btn btn-main btn-sm" href="kontakt.html#zapytanie" data-share>Dołącz wynik do zapytania demo</a></div></div>
+      <p class="fine">Przykładowe ceny rynkowe brutto · ${PRICE_DATE} · bez dostawy i robocizny. Puste pole uzupełnij ceną z oferty sklepu. <a href="katalog.html#metoda">Źródła cen i jednostki</a></p>${compare}`;
+    refreshTotals();
+  }
+
+  output.addEventListener('input',event=>{
+    const input=event.target;
+    if (!input.dataset.price || !plan) return;
+    const value=parse(input.value);
+    prices[input.dataset.price]=Number.isFinite(value) && value>=0 && value<=100000 ? value : null;
+    save('ib-v2-prices',prices);
+    refreshTotals();
+  });
+  output.addEventListener('click',event=>{
+    if (!plan) return;
+    if (event.target.closest('[data-share]')) {
+      const summary=cost(plan.rows,valueFor);
+      const text=plan.metrics.map(([label,value,unit])=>`${label}: ${decimal(value)} ${unit}`).join(', ');
+      try { sessionStorage.setItem('ib-calc',`${titles[type]} · ${text} · ${summary.missing?'suma częściowa':'szacunkowy koszt'} ${pln(summary.total)}`); } catch { /* Optional. */ }
+    }
+    if (!event.target.closest('[data-csv]')) return;
+    const lines=[['Materiał','Opakowanie','Ilość do zakupu','Cena brutto PLN','Wartość PLN']];
+    for (const row of cost(plan.rows,valueFor).items) {
+      const p=PRODUCTS[row.code];
+      lines.push([p.name,p.pack,decimal(row.quantity),row.price===null?'':decimal(row.price),row.value===null?'':decimal(row.value)]);
+    }
+    const csv=lines.map(line=>line.map(field=>`"${String(field).replaceAll('"','""')}"`).join(';')).join('\r\n');
+    const href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');
+    link.href=href; link.download=`instalbud-${type}-demo.csv`; link.click();
+    setTimeout(()=>URL.revokeObjectURL(href),1500);
+  });
+  buildControls();
+  update();
+}
+
+const line=(x,y,x2,y2,cls='diag-line')=>`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" class="${cls}"/>`;
+const text=(x,y,content,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${html(content)}</text>`;
+const box=(x,y,w,h,cls='diag-box')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}"/>`;
+function draw(data) {
+  let picture='';
+  const label={ wall:'Schemat ściany z otworami',floor:'Schemat kierunku układu podłogi',roof:'Przekrój i rzut dachu',facade:'Pomiar powierzchni elewacji',paint:'Powierzchnia malowania i warstwy' }[data.kind];
+  if (data.kind==='wall') {
+    picture=box(64,42,512,190);
+    for(const x of data.studs) picture+=line(64+x/data.width*512,42,64+x/data.width*512,232,'diag-stud');
+    for(const x of data.boards) picture+=line(64+x/data.width*512,42,64+x/data.width*512,232,'diag-dash');
+    data.openings.forEach(o=>{picture+=box(64+o.x/data.width*512,232-(o.y+o.h)/data.height*190,o.w/data.width*512,o.h/data.height*190,'diag-hole');});
+    picture+=text(320,270,decimal(data.width)+' m')+text(10,142,decimal(data.height)+' m','start');
+  } else if (data.kind==='floor') {
+    picture=box(64,40,512,200);
+    const span=data.across?data.width:data.height;
+    const n=Math.min(35,Math.ceil(span/data.row));
+    for(let i=1;i<n;i++) picture+=data.across?line(64+i/n*512,40,64+i/n*512,240,'diag-stud'):line(64,40+i/n*200,576,40+i/n*200,'diag-stud');
+    picture+=text(320,277,`${decimal(data.width)} × ${decimal(data.height)} m · ${data.across?'w poprzek':'wzdłuż'}`);
+  } else if(data.kind==='roof') {
+    const bottom=206, rise=128*Math.sin(data.angle*Math.PI/180), run=190;
+    picture=`<path d="M56 ${bottom}h${run}v-${rise}z" class="diag-box"/>`;
+    picture+=text(145,241,decimal(data.run)+' m · rzut')+text(255,bottom-rise+8,decimal(data.rise)+' m','start')+text(95,bottom-12,decimal(data.angle,1)+'°','start')+text(119,52,decimal(data.slope,2)+' m na spadku');
+    picture+=box(366,79,220,128);
+    if(data.shape==='gable') picture+=line(366,143,586,143,'diag-stud');
+    if(data.shape==='hip') {
+      const edge=110*(1-data.ridge/data.length);
+      picture+=line(366,79,366+edge,143,'diag-stud')+line(366,207,366+edge,143,'diag-stud')+
+        line(586,79,586-edge,143,'diag-stud')+line(586,207,586-edge,143,'diag-stud')+line(366+edge,143,586-edge,143,'diag-stud');
+    }
+    picture+=text(476,241,`Rzut ${decimal(data.length,1)} × ${decimal(data.width,1)} m`);
+  } else if(data.kind==='facade') {
+    picture=box(64,52,512,180)+box(245,109,130,80,'diag-hole')+text(310,158,decimal(data.openings,1)+' m²');
+    picture+=text(320,274,`Obwód ${decimal(data.width)} m · wysokość ${decimal(data.height)} m`);
+  } else {
+    for(let i=0;i<data.coats;i++) picture+=box(80+i*35,70+i*22,300,125,'diag-layer');
+    picture+=text(442,91,decimal(data.area)+' m²','start')+text(442,134,data.coats+' warstwy','start')+text(442,176,decimal(data.liters,1)+' l','start');
+  }
+  return `<svg viewBox="0 0 640 300" role="img" aria-label="${label}">${picture}</svg>`;
+}
+
+const root = document.querySelector('[data-planner]');
+if (root) mount(root);
