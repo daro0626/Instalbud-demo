@@ -57,5 +57,5 @@
   }
 
   /* poświata kart za kursorem */
-  if (fine.matches && !reduce.matches) document.querySelectorAll('.cat a,.svc a,.calc,.form,.card-cta').forEach(el => el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`); }));
+  if (fine.matches && !reduce.matches) document.querySelectorAll('.cat a,.svc a,.form,.card-cta').forEach(el => el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`); }));
 }

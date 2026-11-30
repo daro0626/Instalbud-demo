@@ -4,7 +4,6 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const ss = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* */ } }, del: k => { try { sessionStorage.removeItem(k); } catch { /* */ } } };
-  const fmt = (v, d = 0) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
   document.documentElement.classList.add('js');
 
   /* ---------- nagłówek ---------- */
@@ -103,7 +102,7 @@
 
   /* ---------- wejścia elementów przy przewijaniu ---------- */
   const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
-  if (io) $$('.sec-h,.cat,.step,.trust>*,.end,.svc,.ins,.tools-wrap,.firma>*,.kontakt>*,.two>*,.calc,.tool-l li,.pts li,.ticks li,.eu-page,.note').forEach(el => { el.classList.add('rv'); io.observe(el); });
+  if (io) $$('.sec-h,.cat,.step,.trust>*,.end,.svc,.ins,.firma>*,.kontakt>*,.two>*,.tool-l li,.pts li,.ticks li,.eu-page,.note').forEach(el => { el.classList.add('rv'); io.observe(el); });
 
   /* ---------- płynne odsłanianie załadowanych zdjęć ---------- */
   if (!reduce.matches && 'IntersectionObserver' in window) {
@@ -130,47 +129,6 @@
       observer.observe(img);
     });
   }
-
-  /* ---------- kalkulatory ---------- */
-  const packages = quantity => {
-    const rounded = Math.round(quantity);
-    // Decimal arithmetic can put an exact multiple just above the whole number.
-    return rounded > 0 && Math.abs(rounded - quantity) <= Number.EPSILON * quantity
-      ? rounded
-      : Math.ceil(quantity);
-  };
-  const CALC = {
-    dach: v => { const r = v.A * Math.PI / 180; if (!(v.L > 0 && v.B > 0 && v.A > 0 && v.A < 80)) return null; const sl = (v.B / 2 + (v.O || 0)) / Math.cos(r), len = v.L + 2 * (v.G || 0), a = 2 * sl * len; if (!Number.isFinite(a)) return null; return { r: fmt(a), s: `2 połacie × ${fmt(sl, 2)} m × ${fmt(len, 1)} m`, t: `dach dwuspadowy ok. ${fmt(a)} m²` }; },
-    elewacja: v => { if (!(v.P > 0 && v.H > 0 && v.K > 0)) return null; const n = v.P * v.H - (v.O || 0); if (n <= 0) return null; const p = packages(n * (1 + (v.Z || 0) / 100) / v.K); if (!Number.isFinite(p)) return null; return { r: fmt(n), s: `ok. ${p} paczek płyt (${fmt(v.K, 2)} m² w paczce, zapas ${fmt(v.Z || 0)}%)`, t: `elewacja ok. ${fmt(n)} m² netto, ok. ${p} paczek płyt` }; },
-    farba: v => { if (!(v.M > 0 && v.N > 0 && Number.isInteger(v.N) && v.W > 0 && v.V > 0)) return null; const l = v.M * v.N / v.W, p = packages(l / v.V); if (!Number.isFinite(p)) return null; return { r: fmt(l, 1), s: `${p} ${p === 1 ? 'opakowanie' : p < 5 ? 'opakowania' : 'opakowań'} po ${fmt(v.V, 1)} l`, t: `farba ok. ${fmt(l, 1)} l (${fmt(v.M)} m², warstwy: ${v.N})` }; },
-    panele: v => { if (!(v.M > 0 && v.K > 0)) return null; const a = v.M * (1 + (v.Z || 0) / 100), p = packages(a / v.K); if (!Number.isFinite(p)) return null; return { r: fmt(p), s: `${fmt(a, 1)} m² z zapasem ${fmt(v.Z || 0)}%`, t: `panele: ${p} paczek na ${fmt(v.M, 1)} m²` }; },
-  };
-  $$('[data-calc]').forEach(box => {
-    const form = $('form', box), fn = CALC[box.dataset.calc];
-    const fields = [...form.elements].filter(field => field.name);
-    const send = $('[data-calc-send]', box);
-    const href = send.getAttribute('href');
-    let last = '';
-    const run = () => {
-      const values = Object.fromEntries(fields.map(field => [field.name, Number(field.value)]));
-      const valid = fields.every(field => !field.validity.badInput && !field.validity.rangeUnderflow && Number.isFinite(values[field.name]));
-      const result = valid ? fn(values) : null;
-      $('[data-r]', box).textContent = result ? result.r : '—';
-      $('[data-s]', box).textContent = result ? result.s : 'Sprawdź dane, aby zobaczyć wynik.';
-      last = result ? result.t : '';
-      send.setAttribute('aria-disabled', !result);
-      if (result) send.setAttribute('href', href);
-      else send.removeAttribute('href');
-      box.classList.remove('bump');
-      void box.offsetWidth;
-      box.classList.add('bump');
-    };
-    form.addEventListener('input', run);
-    form.addEventListener('submit', e => e.preventDefault());
-    run();
-    box.classList.remove('bump');
-    send.addEventListener('click', () => { if (last) ss.set('ib-calc', last); });
-  });
 
   /* ---------- formularz zapytania (demo) ---------- */
   $$('[data-kat]').forEach(a => a.addEventListener('click', () => ss.set('ib-kat', a.dataset.kat)));
