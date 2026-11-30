@@ -16,7 +16,7 @@ TYPE    Source Serif 4 (nagłówki — powaga raportu) + Inter Tight (interfejs)
   --accent:#C42630;--accent-h:#A51E27;--accent-ink:#fff;--accent-text:#F2969A;--brand-red:#E1323C;--gold:#C9A65E;
   --font-d:"Source Serif 4",Georgia,"Times New Roman",serif;--font-b:"Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;
   --hd-h:84px;--hd-row1:68px;--ease:cubic-bezier(.2,.75,.2,1);--card-r:6px;--btn-r:4px;
-  --mm-bg:rgba(9,15,28,.97);--veil:rgba(2,5,12,.55);--mm-b:rgba(238,242,248,.1);--mm-sh:0 40px 90px -30px rgba(0,0,0,.75),0 0 0 1px rgba(238,242,248,.08);
+  --mm-bg:transparent;
   --mm-hover:rgba(238,242,248,.06);--mm-ico-bg:#16233D;--mob-bg:rgba(8,13,24,.985);
   --input-bg:#0B1426;--input-b:rgba(238,242,248,.26);--ring:rgba(201,166,94,.3);--calc-o:#0B1528;
   --pill-bg:rgba(201,166,94,.12);--pill-ink:#E5CC92;--pill-b:rgba(201,166,94,.4);
@@ -352,12 +352,48 @@ a{color:inherit}
 .nav-a::after,.nav-b::after{height:1px;background:var(--gold)}
 .mm-n{font-family:var(--font-d);font-weight:560;font-size:16px}
 .mm-d{color:var(--muted)}
-.mm-ico{width:64px;height:48px;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
-.mm-ico .ph{width:100%;height:100%;object-fit:cover;transition:transform .7s var(--ease)}
-.mm a:hover .mm-ico{transform:none}
-.mm a:hover .mm-ico .ph{transform:scale(1.12)}
-.mm a{border-radius:4px}
-.mm-foot a{color:var(--gold)}
+/* Menu D wyrasta z przyciemnionego tła. Linki pozostają pod każdą zakładką. */
+body.v-d::after{background:linear-gradient(180deg,rgba(6,10,19,.93),rgba(6,10,19,.71) 60%,rgba(6,10,19,.60))}
+body.v-d.dd-open::after{pointer-events:auto}
+.v-d .hd.dd-on:not(.is-solid){background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.v-d .nav-l>li.has-dd{position:relative}
+.v-d .mm-text{
+  top:calc(100% + 8px);left:50%;width:max-content;max-width:min(23rem,calc(100vw - 28px));
+  max-height:calc(100vh - var(--hd-h));max-height:calc(100dvh - var(--hd-h));
+  transform:translateX(calc(-50% + var(--menu-edge-offset,0px)));
+  padding:0 6px;overflow-y:auto;overscroll-behavior:contain;
+  opacity:0;transition:opacity .28s ease,visibility 0s .30s;
+}
+.v-d .has-dd.open>.mm-text{opacity:1;transition-delay:0s}
+.v-d .mm-text .mm-text-list{margin:0;padding:0;list-style:none}
+.v-d .mm-text-list li{
+  opacity:0;transform:translateY(-7px);filter:none;
+  transition:opacity .24s ease,transform .28s var(--ease);
+}
+.v-d .has-dd.open .mm-text-list li{
+  opacity:1;transform:none;
+  transition-duration:.36s,.42s;transition-delay:calc(35ms + var(--i,0) * 44ms);
+}
+.v-d .mm-text-list a{
+  display:block;min-height:44px;padding:10px 12px;text-align:center;
+  color:var(--ink);font-size:clamp(.97rem,1.3vw,1.10rem);font-weight:550;line-height:1.35;
+  background:none;transform:none;transition:color .2s ease;
+}
+.v-d .mm-text-list a:hover,.v-d .mm-text-list a:focus-visible,.v-d .mm-text-list a[aria-current]{background:none;color:var(--gold);transform:none}
+.v-d .mm-text-list a:focus-visible{outline-offset:-3px}
+@media (max-width:639px){
+  body.v-d.menu-open::after{opacity:1}
+  .v-d .nav{background:linear-gradient(180deg,rgba(7,12,23,.94),rgba(7,12,23,.88))}
+  .v-d .nav-l>li{border-bottom:0}
+  .v-d .mm-text{
+    position:static;transform:none;width:auto;max-width:none;max-height:none;padding:0;
+    display:grid;grid-template-rows:0fr;visibility:hidden;overflow:hidden;
+    transition:grid-template-rows .36s var(--ease),opacity .26s ease,visibility 0s .36s;
+  }
+  .v-d .has-dd.open>.mm-text{display:grid;grid-template-rows:1fr}
+  .v-d .mm-text-list{min-height:0;overflow:hidden}
+  .v-d .mm-text-list a{font-size:1.02rem}
+}
 
 /* ===== STRONA GŁÓWNA — przejazd kamery ===== */
 .v-d.home main{position:relative;z-index:1}

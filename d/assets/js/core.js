@@ -15,13 +15,29 @@
   /* ---------- menu rozwijane: najechanie, kliknięcie, klawiatura ---------- */
   const fine = matchMedia('(hover:hover) and (pointer:fine) and (min-width:640px)');
   const lis = $$('[data-dd-li]');
+  const mobile = matchMedia('(max-width:639px)');
+  const alignTextMenu = li => {
+    const button = $('[data-dd]', li);
+    const menu = $('[data-text-menu]', li);
+    const box = button.getBoundingClientRect();
+    const center = box.left + box.width / 2;
+    const minCenter = menu.offsetWidth / 2 + 14;
+    const maxCenter = document.documentElement.clientWidth - minCenter;
+    menu.style.setProperty('--menu-edge-offset', `${Math.min(maxCenter, Math.max(minCenter, center)) - center}px`);
+  };
   const setOpen = (li, open) => {
     li.classList.toggle('open', open);
     $('[data-dd]', li).setAttribute('aria-expanded', open);
+    const menu = $('[data-text-menu]', li);
+    menu.toggleAttribute('inert', !open);
+    if (open && !mobile.matches) alignTextMenu(li);
     const anyOpen = lis.some(item => item.classList.contains('open'));
     hd.classList.toggle('dd-on', anyOpen);
-    document.body.classList.toggle('dd-open', anyOpen && fine.matches);
+    document.body.classList.toggle('dd-open', anyOpen && !mobile.matches);
   };
+  addEventListener('resize', () => {
+    if (!mobile.matches) lis.filter(li => li.classList.contains('open')).forEach(alignTextMenu);
+  });
   let pinned;
   const closeAll = except => {
     if (pinned !== except) pinned = undefined;
@@ -71,7 +87,6 @@
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-dd-li]')) closeAll(); });
   const burger = $('[data-burger]'), nav = $('#menu');
-  const mobile = matchMedia('(max-width:639px)');
   const setMenu = open => {
     burger.setAttribute('aria-expanded', open);
     nav.classList.toggle('open', open);
