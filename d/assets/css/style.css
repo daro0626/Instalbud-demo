@@ -383,6 +383,7 @@ body.v-d.dd-open::after{pointer-events:auto}
 .v-d .mm-text-list a:focus-visible{outline-offset:-3px}
 @media (max-width:639px){
   body.v-d.menu-open::after{opacity:1}
+  .v-d .burger,.v-d .nav-b,.v-d .mm-text-list a{touch-action:manipulation}
   .v-d .nav{background:linear-gradient(180deg,rgba(7,12,23,.94),rgba(7,12,23,.88))}
   .v-d .nav-l>li{border-bottom:0}
   .v-d .mm-text{
