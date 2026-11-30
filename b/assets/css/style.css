@@ -59,6 +59,20 @@ a:hover .arr,a:focus-visible .arr{transform:translateX(6px)}
 [data-open]:not(:empty)::before{content:"";width:8px;height:8px;border-radius:50%;background:#8C97AA;flex:none}
 [data-open].is-open::before{background:#1FA35B;box-shadow:0 0 0 4px rgba(31,163,91,.16)}
 
+/* Zdjęcia z zachowaniem miejsca w układzie podczas ładowania. */
+.site-photo{width:100%;height:auto;object-fit:cover}
+.photo-frame{margin:0}
+.photo-frame .site-photo,.phero-art .site-photo{border-radius:var(--card-r,18px)}
+.photo-frame figcaption{font-size:.82rem;color:var(--muted);margin-top:8px}
+.cat-art>.site-photo{height:100%;aspect-ratio:6/5;border-radius:inherit}
+.v-d .cat-art>.site-photo{aspect-ratio:4/3}
+.phero-art:has(>.site-photo){width:100%}
+.photo-pending{opacity:0}
+.photo-visible{opacity:1;transition:opacity .72s ease-out}
+.phero-bg .photo-pending:not(.photo-visible){opacity:0}
+@media (prefers-reduced-motion:reduce){.photo-pending{opacity:1}}
+.company-proof{display:grid;gap:22px;align-content:center}
+
 /* ===== NAGŁÓWEK — menu tekstowe na środku ===== */
 .hd{position:sticky;top:0;z-index:100;transition:background .4s,box-shadow .4s,backdrop-filter .4s}
 .hd-in{position:relative;max-width:1440px;margin:0 auto;height:var(--hd-h);padding-inline:max(3vw,18px);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:20px}

@@ -105,6 +105,32 @@
   const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
   if (io) $$('.sec-h,.cat,.step,.trust>*,.end,.svc,.ins,.tools-wrap,.firma>*,.kontakt>*,.two>*,.calc,.studio,.tool-l li,.pts li,.ticks li,.eu-page,.note').forEach(el => { el.classList.add('rv'); io.observe(el); });
 
+  /* ---------- płynne odsłanianie załadowanych zdjęć ---------- */
+  if (!reduce.matches && 'IntersectionObserver' in window) {
+    const visible = new WeakSet();
+    const reveal = img => {
+      if (!visible.has(img) || !img.complete || !img.naturalWidth) return;
+      img.classList.add('photo-visible');
+      observer.unobserve(img);
+    };
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(({ target, isIntersecting }) => {
+        if (isIntersecting) { visible.add(target); reveal(target); }
+        else visible.delete(target);
+      });
+    }, { threshold: 0.06 });
+    $$('[data-photo-reveal]').forEach(img => {
+      if (img.complete && !img.naturalWidth && !img.loading) return;
+      img.classList.add('photo-pending');
+      img.addEventListener('load', () => reveal(img), { once: true });
+      img.addEventListener('error', () => {
+        img.classList.remove('photo-pending');
+        observer.unobserve(img);
+      }, { once: true });
+      observer.observe(img);
+    });
+  }
+
   /* ---------- kalkulatory ---------- */
   const packages = quantity => {
     const rounded = Math.round(quantity);

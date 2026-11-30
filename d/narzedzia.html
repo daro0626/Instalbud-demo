@@ -9,7 +9,7 @@
 <meta name="description" content="Kalkulatory dachu, elewacji, farby i paneli oraz wizualizator kolorów.">
 <meta name="theme-color" content="#0A1120">
 <link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/style.css?v=2">
+<link rel="stylesheet" href="assets/css/style.css?v=1.1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314213D'/%3E%3Cpath d='M6 16 16 8l10 8' fill='none' stroke='%23E1323C' stroke-width='3'/%3E%3Crect x='9' y='16' width='14' height='9' fill='%23fff'/%3E%3C/svg%3E">
 </head>
 <body class="v-d ">
@@ -36,7 +36,7 @@
   </div>
 </header>
 <main id="tresc">
-<section class="phero phero-ph"><div class="phero-bg" aria-hidden="true"><img class="ph" src="assets/img/p-narzedzia.jpg" srcset="assets/img/p-narzedzia-640.jpg 640w, assets/img/p-narzedzia.jpg 1200w" sizes="100vw" width="1200" height="900" alt="" decoding="async"></div><div class="wrap phero-in"><div><nav class="crumbs" aria-label="Okruszki"><ol><li><a href="index.html">Start</a></li><li><span aria-current="page">Narzędzia</span></li></ol></nav><h1 class="h1">Narzędzia</h1><p class="lead">Policz orientacyjne ilości i zobacz kolory na szkicu domu. Wyniki możesz dołączyć do zapytania.</p></div></div><p class="ph-note">Wizualizacja 3D poglądowa — nie przedstawia realizacji firmy.</p></section>
+<section class="phero phero-ph"><div class="phero-bg" aria-hidden="true"><img class="ph" data-photo-reveal src="../assets/zdjecia/narzedzia-i-projekt-768.jpg" srcset="../assets/zdjecia/narzedzia-i-projekt-768.jpg 768w, ../assets/zdjecia/narzedzia-i-projekt.jpg 1677w" sizes="100vw" width="1677" height="938" alt="" fetchpriority="high" decoding="async"></div><div class="wrap phero-in"><div><nav class="crumbs" aria-label="Okruszki"><ol><li><a href="index.html">Start</a></li><li><span aria-current="page">Narzędzia</span></li></ol></nav><h1 class="h1">Narzędzia</h1><p class="lead">Policz orientacyjne ilości i zobacz kolory na szkicu domu. Wyniki możesz dołączyć do zapytania.</p></div></div><p class="ph-note">Zdjęcie poglądowe</p></section>
 <section class="sec"><div class="wrap tools-page"><div class="calc" data-calc="dach" id="dach">
   <form class="calc-f" novalidate><p class="calc-h">Kalkulator dachu</p><label><span>Długość budynku</span><span class="inp"><input type="number" inputmode="decimal" name="L" value="12" min="0" step="0.1"><span class="u">m</span></span></label><label><span>Szerokość budynku</span><span class="inp"><input type="number" inputmode="decimal" name="B" value="9" min="0" step="0.1"><span class="u">m</span></span></label><label><span>Kąt nachylenia</span><span class="inp"><input type="number" inputmode="decimal" name="A" value="38" min="0" step="1"><span class="u">°</span></span></label><label><span>Wysięg okapu</span><span class="inp"><input type="number" inputmode="decimal" name="O" value="0.6" min="0" step="0.05"><span class="u">m</span></span></label><label><span>Wysięg przy szczycie</span><span class="inp"><input type="number" inputmode="decimal" name="G" value="0.4" min="0" step="0.05"><span class="u">m</span></span></label></form>
   <div class="calc-o" aria-live="polite"><p class="calc-r"><span data-r>—</span> <span class="u">m²</span></p><p class="calc-s" data-s></p><a class="btn btn-main btn-sm" href="kontakt.html#zapytanie" data-calc-send>Dołącz do zapytania</a><details><summary>Jak liczymy</summary><p>Długość połaci = (szerokość/2 + okap) ÷ cos(kąta). Powierzchnia = 2 × długość połaci × (długość budynku + 2 × wysięg przy szczycie). Bez lukarn i koszy. Wynik orientacyjny — przed zakupem sprawdzi go handlowiec.</p></details></div>
@@ -95,7 +95,7 @@
   <div class="ft-bot"><p>© P.H.U. „INSTALBUD” Sp. j. J. Rusin, J. Bogusz, A. Bogusz. Wersja demonstracyjna D — nie jest stroną firmy; ilustracje i animacje są poglądowe, treści do weryfikacji przez firmę.</p></div>
 </footer>
 <nav class="vsw" aria-label="Przełącz wersję demonstracyjną"><span class="vsw-l">Demo</span><a href="../a/narzedzia.html" data-variant="a" title="Elegancka · premium">A</a><a href="../b/narzedzia.html" data-variant="b" title="Nowoczesna · dynamiczna">B</a><a href="../c/narzedzia.html" data-variant="c" title="Interaktywna · efekt wow">C</a><a href="../d/narzedzia.html" data-variant="d" aria-current="page" title="Biznesowa · fotograficzna">D</a><a class="vsw-all" href="../porownanie.html" aria-label="Porównanie wersji" title="Porównanie wersji">⋯</a></nav>
-<script src="assets/js/core.js" defer></script>
-<script src="assets/js/fx.js" defer></script>
+<script src="assets/js/core.js?v=1.1" defer></script>
+<script src="assets/js/fx.js?v=1.1" defer></script>
 </body>
 </html>
