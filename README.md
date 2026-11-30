@@ -15,12 +15,24 @@ Publikacja bieżącego demo korzysta z gałęzi `main` i katalogu `/(root)`. Tag
 
 ## Przywracanie wydania na GitHub Pages
 
-1. W ustawieniach Pages repozytorium wybierz **Deploy from a branch**. [Otwórz ustawienia](https://github.com/daro0626/Instalbud-demo/settings/pages).
-2. Wybierz gałąź archiwalną żądanego wydania, np. `archive/demo-v1.0`, oraz katalog `/(root)`. Zapisz ustawienia.
-3. Zaczekaj na udane wdrożenie. Otwórz publiczny adres i sprawdź start A oraz przejścia do B, C i D. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
-4. Aby ponownie udostępnić najnowszy stan, wybierz `main` i `/(root)`, zapisz i ponownie sprawdź publiczny adres.
+GitHub Pages publikuje z gałęzi `main`. Publikację starszego wydania wykonaj przez dodanie nowego commita z plikami wybranego tagu. Historia wszystkich wydań i bieżąca dokumentacja pozostają dostępne. Zacznij w klonie z czystym katalogiem roboczym i wybierz potrzebny tag.
 
-Zmiana źródła Pages przełącza wyłącznie opublikowane pliki. Historia `main`, kolejne commity i tagi pozostają dostępne. Wydanie z tagu bez gałęzi archiwalnej można udostępnić przez utworzenie nowej gałęzi `archive/<tag>` wskazującej ten tag i opublikowanie jej w identyczny sposób.
+```bash
+git switch main
+git pull --ff-only origin main
+git fetch origin --tags
+tag=demo-v1.0
+git restore --source="$tag" --staged --worktree -- . ':(exclude)README.md'
+git diff --cached --stat
+git commit -m "Przywróć demo z $tag"
+git push origin main
+```
+
+Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do B, C i D. Aby powrócić do wydania `demo-v1.1`, powtórz procedurę z tym tagiem. Każdy kolejny tag można opublikować w ten sam sposób. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
+
+### Przełączenie bez commita
+
+Administrator może też przełączyć źródło Pages na gałąź archiwalną. W **Settings → Environments → github-pages** dodaj wybraną gałąź do **Deployment branches and tags**. Następnie w **Settings → Pages** wybierz **Deploy from a branch**, gałąź archiwalną i `/(root)`. Do najnowszego stanu wrócisz po ponownym wybraniu `main` i `/(root)`. Wydanie z tagu bez gałęzi archiwalnej można udostępnić przez utworzenie gałęzi `archive/<tag>` wskazującej ten tag. [Ustawienia Pages](https://github.com/daro0626/Instalbud-demo/settings/pages).
 
 ## Podgląd lokalny dowolnego wydania
 
