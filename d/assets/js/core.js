@@ -87,7 +87,9 @@
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-dd-li]')) closeAll(); });
   const burger = $('[data-burger]'), nav = $('#menu');
+  nav.toggleAttribute('inert', mobile.matches);
   const setMenu = open => {
+    nav.toggleAttribute('inert', mobile.matches && !open);
     burger.setAttribute('aria-expanded', open);
     nav.classList.toggle('open', open);
     document.body.classList.toggle('menu-open', open);
