@@ -1,4 +1,4 @@
-import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs';
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.1';
 import { PRODUCTS, marketPrice, PRICE_DATE } from './catalog-data.mjs';
 
 const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
@@ -7,6 +7,11 @@ const number = (id, label, min, max, step, unit, hint, when) => ({ id, label, mi
 const yesNo = [['no','Nie'],['yes','Tak']];
 const frame = v => SYSTEMS[v.system].profiles;
 const forRoom = v => v.method === 'room';
+const floorDimensions = v => v.method !== 'area';
+const customPack = v => v.packageMode === 'custom';
+const packageMode = select('packageMode','Wielkość opakowania',[['catalog','Według wybranego przykładu'],['custom','Wpiszę dane z etykiety']]);
+const packageSize = (max, unit) => number('packageSize','Ilość w opakowaniu',.1,max,unit === 'l' ? .05 : .001,unit,'Przepisz wartość z etykiety. Cenę tego opakowania wpisz w tabeli.',customPack);
+const merchandise = row => row.custom ?? PRODUCTS[row.code];
 
 const fields = {
   gk: [
@@ -20,13 +25,18 @@ const fields = {
   ],
   floor: [
     select('product','Rodzaj podłogi i produkt',labelOptions(FLOORS)),
-    number('length','Długość pomieszczenia',1,30,.01,'m'), number('width','Szerokość pomieszczenia',1,30,.01,'m'),
-    select('direction','Kierunek układania',[['long','Wzdłuż długości'],['cross','W poprzek']]),
-    number('doors','Suma odcinków bez listew',0,20,.01,'m','Dodaj szerokości otworów drzwiowych i odcinki za zabudową.'),
+    select('method','Dane o pomieszczeniu',[['dimensions','Mam długość i szerokość'],['area','Znam łączną powierzchnię']]),
+    number('length','Długość pomieszczenia',1,30,.01,'m','',floorDimensions), number('width','Szerokość pomieszczenia',1,30,.01,'m','',floorDimensions),
+    number('area','Powierzchnia podłogi',.1,900,.01,'m²','Wpisz pole z pomiaru lub projektu.',v=>!floorDimensions(v)),
+    select('direction','Kierunek układania',[['long','Wzdłuż długości'],['cross','W poprzek']],floorDimensions),
+    number('doors','Suma odcinków bez listew',0,20,.01,'m','Dodaj szerokości otworów drzwiowych i odcinki za zabudową.',floorDimensions),
+    number('skirting','Długość listew do montażu',0,120,.01,'m','Podaj długość po odjęciu przejść. Zostaw 0, jeśli liczysz samą podłogę.',v=>!floorDimensions(v)),
+    packageMode, packageSize(10,'m²'),
     select('heated','Ogrzewanie podłogowe',yesNo), select('damp','Podwyższona wilgotność',yesNo),
   ],
   facade: [
     select('eps','Grubość płyt EPS',[['eps10','10 cm · 3 m²/paczka'],['eps15','15 cm · 2 m²/paczka'],['eps20','20 cm · 1,5 m²/paczka']]),
+    packageMode, packageSize(10,'m²'),
     number('perimeter','Obwód ocieplanych ścian',4,200,.1,'m','Zsumuj długości kolejnych ścian.'),
     number('height','Średnia wysokość',1,15,.01,'m','Szczyt trójkątny możesz przeliczyć na równoważne pole.'),
     number('openings','Suma pól okien i drzwi',0,600,.1,'m²','Dla prostokąta pomnóż szerokość przez wysokość.'),
@@ -39,7 +49,9 @@ const fields = {
     select('product','Rodzaj pokrycia',labelOptions(ROOFS)),
     number('length','Długość budynku',2,30,.01,'m','W kopertowym podaj dłuższą stronę.'),
     number('width','Szerokość budynku',2,20,.01,'m'),
-    number('overhang','Wysięg okapu i szczytu',0,1,.01,'m','Występ liczony poziomo, po obu stronach.'),
+    number('overhang','Wysięg okapu',0,1,.01,'m','Wymiar poziomy od ściany do dolnej krawędzi połaci.'),
+    select('vergeMode','Wysięg przy szczycie',[['same','Taki jak przy okapie'],['custom','Inny wymiar']],v=>v.shape!=='hip'),
+    number('verge','Wysięg przy szczycie',0,1,.01,'m','Wymiar poziomy poza ścianą szczytową, liczony po obu stronach.',v=>v.shape!=='hip' && v.vergeMode==='custom'),
     select('method','Jak znasz nachylenie?',[['angle','Mam kąt z projektu'],['rise','Mam wysokość i szerokość']]),
     number('angle','Kąt nachylenia',9,60,.1,'°','Kąt względem poziomu.',v=>v.method==='angle'),
     number('rise','Pionowy wznios połaci',.1,12,.01,'m','Wysokość od poziomu okapu do górnej krawędzi połaci.',v=>v.method==='rise'),
@@ -54,6 +66,7 @@ const fields = {
     select('ceiling','Uwzględnij sufit',yesNo,forRoom),
     number('coats','Liczba warstw',1,4,1,'warstwy'),
     number('coverage','Wydajność na warstwę',3,18,.1,'m²/l','Domyślnie według danych producenta. Wpisz wynik próby na swoim podłożu.'),
+    packageMode, packageSize(25,'l'),
     select('primer','Dodaj grunt',yesNo),
   ],
 };
@@ -123,7 +136,7 @@ function mount(owner) {
         if (!choices.includes(values.spacing)) values.spacing=choices[0] || .6;
         buildControls(input.id);
       }
-      if (id==='method') buildControls(input.id);
+      if (['method','shape','packageMode','vergeMode'].includes(id)) buildControls(input.id);
       if (id==='product' && type==='paint') {
         values.coverage=PAINTS[values.product].capacity;
         buildControls(input.id);
@@ -155,8 +168,9 @@ function mount(owner) {
   function costTable(rows) {
     const { items }=cost(rows,valueFor);
     return `<table class="basket"><caption>Lista zakupów · ceny brutto w PLN</caption><thead><tr><th scope="col">Materiał i opakowanie</th><th scope="col">Potrzeba</th><th scope="col">Kup</th><th scope="col">Cena brutto</th><th scope="col">Wartość</th></tr></thead><tbody>${items.map(row=>{
-      const item=PRODUCTS[row.code];
-      return `<tr data-row="${row.code}"><th scope="row"><a href="katalog.html#${row.code}">${html(item.name)}</a><small>${html(item.pack)}</small></th><td data-label="Potrzeba">${decimal(row.requirement)} ${row.unit}</td><td data-label="Kup"><strong>${decimal(row.quantity)}</strong></td><td data-label="Cena brutto"><input type="number" inputmode="decimal" min="0" max="100000" step=".01" data-price="${row.code}" aria-label="Cena brutto · ${html(item.name)}" value="${row.price??''}" placeholder="—"></td><td data-label="Wartość" class="row-total">${row.value===null?'—':pln(row.value)}</td></tr>`;
+      const item=merchandise(row);
+      const name=row.custom ? html(item.name) : `<a href="katalog.html#${row.code}">${html(item.name)}</a>`;
+      return `<tr data-row="${row.code}"><th scope="row">${name}<small>${html(item.pack)}</small></th><td data-label="Potrzeba">${decimal(row.requirement)} ${row.unit}</td><td data-label="Kup"><strong>${decimal(row.quantity)}</strong></td><td data-label="Cena brutto"><input type="number" inputmode="decimal" min="0" max="100000" step=".01" data-price="${html(row.priceKey ?? row.code)}" aria-label="Cena brutto · ${html(item.name)}" value="${row.price??''}" placeholder="—"></td><td data-label="Wartość" class="row-total">${row.value===null?'—':pln(row.value)}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
@@ -189,7 +203,7 @@ function mount(owner) {
     output.innerHTML=`<div class="planner-metrics">${plan.metrics.map(([label,value,unit])=>`<div><span>${html(label)}</span><strong>${decimal(value)} ${unit}</strong></div>`).join('')}</div>
       <figure class="scheme">${draw(plan.diagram)}<figcaption>Schemat wymiarów i układu materiału. ${html(plan.note)}</figcaption></figure>
       ${costTable(plan.rows)}<div class="planner-total"><div><span class="sum-label"></span><strong class="sum-value"></strong></div><div class="row"><button class="btn btn-line btn-sm" data-csv>Pobierz CSV</button><a class="btn btn-main btn-sm" href="kontakt.html#zapytanie" data-share>Dołącz wynik do zapytania demo</a></div></div>
-      <p class="fine">Przykładowe ceny rynkowe brutto · ${PRICE_DATE} · bez dostawy i robocizny. Puste pole uzupełnij ceną z oferty sklepu. <a href="katalog.html#metoda">Źródła cen i jednostki</a></p>${compare}`;
+      <p class="fine">Przykładowe ceny rynkowe brutto · ${PRICE_DATE} · bez dostawy i robocizny. O cenę w INSTALBUD zapytaj skład. Puste pole uzupełnij ceną z wybranej oferty. <a href="katalog.html#metoda">Źródła cen i jednostki</a></p>${compare}`;
     refreshTotals();
   }
 
@@ -206,12 +220,15 @@ function mount(owner) {
     if (event.target.closest('[data-share]')) {
       const summary=cost(plan.rows,valueFor);
       const text=plan.metrics.map(([label,value,unit])=>`${label}: ${decimal(value)} ${unit}`).join(', ');
-      try { sessionStorage.setItem('ib-calc',`${titles[type]} · ${text} · ${summary.missing?'suma częściowa':'szacunkowy koszt'} ${pln(summary.total)}`); } catch { /* Optional. */ }
+      try {
+        sessionStorage.setItem('ib-kat', owner.dataset.category);
+        sessionStorage.setItem('ib-calc', `${titles[type]} · ${text} · ${summary.missing?'suma częściowa':'szacunkowy koszt'} ${pln(summary.total)}`);
+      } catch { /* Optional. */ }
     }
     if (!event.target.closest('[data-csv]')) return;
     const lines=[['Materiał','Opakowanie','Ilość do zakupu','Cena brutto PLN','Wartość PLN']];
     for (const row of cost(plan.rows,valueFor).items) {
-      const p=PRODUCTS[row.code];
+      const p=merchandise(row);
       lines.push([p.name,p.pack,decimal(row.quantity),row.price===null?'':decimal(row.price),row.value===null?'':decimal(row.value)]);
     }
     const csv=lines.map(line=>line.map(field=>`"${String(field).replaceAll('"','""')}"`).join(';')).join('\r\n');
@@ -229,7 +246,7 @@ const text=(x,y,content,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="
 const box=(x,y,w,h,cls='diag-box')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}"/>`;
 function draw(data) {
   let picture='';
-  const label={ wall:'Schemat ściany z otworami',floor:'Schemat kierunku układu podłogi',roof:'Przekrój i rzut dachu',facade:'Pomiar powierzchni elewacji',paint:'Powierzchnia malowania i warstwy' }[data.kind];
+  const label={ wall:'Schemat ściany z otworami',floor:'Schemat kierunku układu podłogi',floorArea:'Powierzchnia podłogi i zapas',roof:'Przekrój i rzut dachu',facade:'Pomiar powierzchni elewacji',paint:'Powierzchnia malowania i warstwy' }[data.kind];
   if (data.kind==='wall') {
     picture=box(64,42,512,190);
     for(const x of data.studs) picture+=line(64+x/data.width*512,42,64+x/data.width*512,232,'diag-stud');
@@ -242,6 +259,10 @@ function draw(data) {
     const n=Math.min(35,Math.ceil(span/data.row));
     for(let i=1;i<n;i++) picture+=data.across?line(64+i/n*512,40,64+i/n*512,240,'diag-stud'):line(64,40+i/n*200,576,40+i/n*200,'diag-stud');
     picture+=text(320,277,`${decimal(data.width)} × ${decimal(data.height)} m · ${data.across?'w poprzek':'wzdłuż'}`);
+  } else if (data.kind==='floorArea') {
+    picture=box(64,58,512,155)+box(90,80,460,111,'diag-dash');
+    picture+=text(320,132,`${decimal(data.area)} m² podłogi`);
+    picture+=text(320,252,`${decimal(data.covered)} m² z zapasem`);
   } else if(data.kind==='roof') {
     const bottom=206, rise=128*Math.sin(data.angle*Math.PI/180), run=190;
     picture=`<path d="M56 ${bottom}h${run}v-${rise}z" class="diag-box"/>`;

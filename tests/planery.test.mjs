@@ -142,3 +142,37 @@ test('Każdy koszyk ma pozycje w katalogu, a ceny mają porównywalną jednostk�
   assert.equal(marketPrice('akrylit'),108.50);
   assert.equal(marketPrice('motive'),null);
 });
+
+test('Powierzchnia podłogi i własne opakowanie zachowują poprzedni sposób szacowania', () => {
+  const values = { method:'area', area:45, reserve:7, packageMode:'custom', packageSize:2.2 };
+  const p = plan('floor', values);
+  near(metric(p,1),48.15);
+  assert.equal(quantity(p,'laminate'),22);
+  assert.equal(quantity(p,'skirt'),undefined);
+  assert.equal(quantity(plan('floor',{...values,skirting:5}),'skirt'),3);
+  assert.equal(p.diagram.kind,'floorArea');
+  assert.equal(p.comparisons.find(item=>item.selected).rows[0].quantity,22);
+  assert.equal(p.comparisons.find(item=>!item.selected).rows[0].custom,undefined);
+});
+
+test('Koszt izolacji i farby korzysta z ceny odpowiedniej wielkości opakowania', () => {
+  const facade=plan('facade',{packageMode:'custom', packageSize:3, perimeter:42, height:6, openings:24, reserve:5});
+  near(metric(facade,1),228);
+  assert.equal(quantity(facade,'eps15'),80);
+  const own=plan('paint',{area:120, coats:2, coverage:10, reserve:0, primer:'no', packageMode:'custom', packageSize:8});
+  near(metric(own,1),24);
+  assert.equal(quantity(own,'akrylit'),3);
+  assert.equal(cost(own.rows,marketPrice).missing,1);
+  assert.equal(cost(own.rows,key=>key==='akrylit:8'?50:null).total,150);
+  assert.throws(()=>plan('paint',{packageMode:'custom',packageSize:0}),/Wielkość opakowania/);
+});
+
+test('Niezależne wysięgi dachu zachowują wynik i domyślną geometrię', () => {
+  const basic={length:12,width:9,angle:38,overhang:.6,reserve:0};
+  const p=plan('roof',{...basic,vergeMode:'custom',verge:.4});
+  near(metric(p,0),12.8*10.2/Math.cos(38*Math.PI/180));
+  near(p.diagram.length,12.8);
+  near(p.diagram.run,5.1);
+  near(plan('roof',basic).diagram.length,13.2);
+  near(plan('roof',{...basic,vergeMode:'custom',verge:.4,shape:'hip'}).diagram.length,13.2);
+});

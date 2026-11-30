@@ -15,7 +15,7 @@ export const FLOORS = {
   wood: { label: 'Drewno · Barlinek Dąb 3-lamelowy', pack: 1.58, board: [1.092, 0.207], underlay: 'underLam', use: 'Deska warstwowa. Przy ogrzewaniu i zmiennej wilgotności stosuj instrukcję danego wyrobu.', taxon: 'Drewno' },
 };
 export const ROOFS = {
-  t18: { label: 'Blachotrapez T18 Plus Dach · na wymiar', width: 1.127, orderWidth: 1.173, minAngle: 9, maxLength: 6, module: null },
+  t18: { label: 'Blachotrapez T18 Plus Dach · na wymiar', width: 1.127, orderWidth: 1.173, minAngle: 9, maxLength: 12, module: null },
   venecja: { label: 'Budmat Venecja · moduł 0,805 m²', width: 1.15, orderWidth: 1.15, minAngle: 9, maxLength: Infinity, module: 0.7 },
 };
 export const PAINTS = {
@@ -24,15 +24,15 @@ export const PAINTS = {
 };
 
 export const titles = {
-  gk: 'Zaplanuj zabudowę G-K', floor: 'Dobierz podłogę', facade: 'Zaplanuj elewację',
-  roof: 'Policz pokrycie dachu', paint: 'Oblicz ilość farby',
+  gk: 'Zaplanuj zabudowę G-K', floor: 'Dobierz podłogę', facade: 'Zaplanuj elewację i ocieplenie',
+  roof: 'Zaplanuj dach', paint: 'Oblicz ilość farby',
 };
 export const defaults = {
   gk: { system: 'partition', board: 'a26', length: 4.8, height: 2.6, spacing: 0.6, reserve: 10, uneven: 12, insulation: 'yes', openings: [] },
-  floor: { product: 'laminate', length: 5, width: 4, direction: 'long', doors: 0.9, reserve: 8, heated: 'no', damp: 'no' },
-  facade: { perimeter: 36, height: 5.2, openings: 22, returns: 3, corners: 14, reserve: 6, eps: 'eps15', fixings: 6 },
-  roof: { shape: 'gable', product: 't18', length: 8.4, width: 6.4, overhang: 0.3, method: 'angle', angle: 30, rise: 1.8, reserve: 8 },
-  paint: { product: 'akrylit', method: 'area', area: 48, length: 5, width: 4, height: 2.6, openings: 4, ceiling: 'no', coats: 2, coverage: 14, reserve: 8, primer: 'yes' },
+  floor: { method: 'dimensions', area: 20, skirting: 0, packageMode: 'catalog', packageSize: 2.22, product: 'laminate', length: 5, width: 4, direction: 'long', doors: 0.9, reserve: 8, heated: 'no', damp: 'no' },
+  facade: { packageMode: 'catalog', packageSize: 2, perimeter: 36, height: 5.2, openings: 22, returns: 3, corners: 14, reserve: 6, eps: 'eps15', fixings: 6 },
+  roof: { shape: 'gable', product: 't18', length: 8.4, width: 6.4, overhang: 0.3, vergeMode: 'same', verge: .3, method: 'angle', angle: 30, rise: 1.8, reserve: 8 },
+  paint: { packageMode: 'catalog', packageSize: 10, product: 'akrylit', method: 'area', area: 48, length: 5, width: 4, height: 2.6, openings: 4, ceiling: 'no', coats: 2, coverage: 14, reserve: 8, primer: 'yes' },
 };
 
 const EPS = 1e-8;
@@ -45,6 +45,15 @@ const required = (v, min, max, label) => {
 };
 const pack = (code, requirement, cap = 1, unit = 'szt.') => ({ code, requirement, quantity: ceil(requirement / cap), capacity: cap, unit });
 const exact = (code, requirement, unit) => ({ code, requirement, quantity: Math.ceil(requirement * 100 - EPS) / 100, capacity: 1, unit });
+const materialPack = (v, code, requirement, cap, unit, label, min, max) => {
+  if (v.packageMode !== 'custom') return pack(code, requirement, cap, unit);
+  const capacity = required(v.packageSize, min, max, 'Wielkość opakowania');
+  return {
+    ...pack(code, requirement, capacity, unit),
+    custom: { name: label, pack: `opak. ${decimal(capacity, 3)} ${unit}` },
+    priceKey: `${code}:${capacity}`,
+  };
+};
 const withReserve = (v, n) => n * (1 + required(v.reserve, 0, 30, 'Zapas') / 100);
 const result = (rows, metrics, note, diagram) => ({ rows: rows.filter(row => row.quantity > 0), metrics, note, diagram });
 
@@ -120,32 +129,44 @@ function gk(v) {
 }
 
 function floor(v) {
-  const length = required(v.length, 1, 30, 'Długość pomieszczenia');
-  const width = required(v.width, 1, 30, 'Szerokość pomieszczenia');
+  const withDimensions = v.method !== 'area';
+  const length = withDimensions ? required(v.length, 1, 30, 'Długość pomieszczenia') : 0;
+  const width = withDimensions ? required(v.width, 1, 30, 'Szerokość pomieszczenia') : 0;
   const chosen = FLOORS[v.product];
   if (!chosen) throw new RangeError('Wybierz podłogę.');
-  const area = length * width;
+  const area = withDimensions ? length * width : required(v.area, .1, 900, 'Powierzchnia podłogi');
   const perimeter = 2 * (length + width);
-  const door = required(v.doors, 0, Math.min(20, perimeter), 'Długość bez listew');
+  const skirting = withDimensions
+    ? perimeter - required(v.doors, 0, Math.min(20, perimeter), 'Długość bez listew')
+    : required(v.skirting, 0, 120, 'Długość listew');
   const across = v.direction === 'cross';
   const buildBasket = (product, variant) => {
     const rowLength = across ? width : length;
     const numberOfRows = ceil((across ? length : width) / product.board[1]);
-    const geometric = rowLength * numberOfRows * product.board[1];
+    const covered = withReserve(v, Math.max(area, rowLength * numberOfRows * product.board[1]));
     return [
-      pack(variant, withReserve(v, Math.max(area, geometric)), product.pack, 'm²'),
+      materialPack(variant === v.product ? v : {}, variant, covered, product.pack, 'm²', product.taxon + ' · opakowanie z etykiety', .1, 10),
       pack(product.underlay, withReserve(v, area), product.underlay === 'underSpc' ? 8.5 : 10, 'm²'),
-      pack('skirt', withReserve(v, perimeter - door), 2.4, 'm'),
-    ];
+      pack('skirt', withReserve(v, skirting), 2.4, 'm'),
+    ].filter(row => row.quantity > 0);
   };
   const rows = buildBasket(chosen, v.product);
+  const ownPack = v.packageMode === 'custom';
+  const scope = ownPack ? 'Parametry własnej podłogi sprawdź w karcie producenta.' : chosen.use;
   const caution = v.damp === 'yes' && v.product !== 'vinyl' ? ' Wilgoć wymaga wyrobu z odpowiednią deklaracją producenta.' : '';
   const heating = v.heated === 'yes' ? ' Sprawdź łączny opór podłogi i podkładu w instrukcji ogrzewania.' : '';
+  const layoutNote = withDimensions
+    ? ' Szacunek przyjmuje ponowne użycie docinek o dopuszczalnej długości oraz szerokość deski z wybranego przykładu.'
+    : ' Planer liczy zapas od wpisanej powierzchni. Układ rzędów można oszacować w trybie wymiarów.';
+  const diagram = withDimensions
+    ? { kind: 'floor', width: length, height: width, across, row: chosen.board[1] }
+    : { kind: 'floorArea', area, covered: rows[0].requirement };
   return {
-    ...result(rows, [['Powierzchnia', area, 'm²'], ['Podłoga z zapasem', rows[0].requirement, 'm²'], ['Listwy netto', perimeter-door, 'm']],
-      chosen.use + caution + heating + ' Szacunek przyjmuje ponowne użycie docinek o dopuszczalnej długości.',
-      { kind: 'floor', width: length, height: width, across, row: chosen.board[1] }),
-    comparisons: Object.entries(FLOORS).map(([id, product]) => ({ name: product.taxon, selected: id === v.product, rows: buildBasket(product, id) })),
+    ...result(rows, [['Powierzchnia', area, 'm²'], ['Podłoga z zapasem', rows[0].requirement, 'm²'], ['Listwy netto', skirting, 'm']],
+      scope + caution + heating + layoutNote, diagram),
+    comparisons: Object.entries(FLOORS).map(([id, product]) => ({
+      name: product.taxon, selected: id === v.product, rows: id === v.product ? rows : buildBasket(product, id),
+    })),
   };
 }
 
@@ -163,7 +184,7 @@ function facade(v) {
   const net = gross - openings;
   const finishing = net + returns;
   const rows = [
-    pack(v.eps, withReserve(v, net), capacity, 'm²'), pack('ct83', withReserve(v, net * 5), 25, 'kg'),
+    materialPack(v, v.eps, withReserve(v, net), capacity, 'm²', 'Płyty EPS · opakowanie z etykiety', .1, 10), pack('ct83', withReserve(v, net * 5), 25, 'kg'),
     pack('ct85', withReserve(v, finishing * 4), 25, 'kg'), pack('mesh', withReserve(v, finishing * 1.1), 55, 'm²'),
     pack('ct16', withReserve(v, finishing * .35), 15, 'kg'), pack('ct74', withReserve(v, finishing * 2.5), 25, 'kg'),
     pack('facadepin', withReserve(v, net * fixings), 100), pack('starter', withReserve(v, perimeter), 2, 'm'),
@@ -189,7 +210,8 @@ function roof(v) {
   if (angle + EPS < product.minAngle || angle > 60 + EPS) throw new RangeError(`Dla wybranego pokrycia planer obejmuje nachylenie od ${product.minAngle}° do 60°.`);
   const slope = Math.hypot(span, rise);
   if (slope > product.maxLength + EPS) throw new RangeError('Połać przekracza zakres estymacji arkusza na wymiar. Wybierz pokrycie modułowe albo skonsultuj podział arkuszy.');
-  const long = length + 2 * overhang, short = width + 2 * overhang;
+  const verge = v.shape !== 'hip' && v.vergeMode === 'custom' ? required(v.verge, 0, 1, 'Wysięg przy szczycie') : overhang;
+  const long = length + 2 * verge, short = width + 2 * overhang;
   const ridge = v.shape === 'gable' ? long : v.shape === 'hip' ? long - short : 0;
   const eaves = v.shape === 'single' ? long : v.shape === 'gable' ? 2 * long : 2 * (long + short);
   const hip = v.shape === 'hip' ? 4 * Math.hypot(span, span, rise) : 0;
@@ -239,10 +261,10 @@ function paint(v) {
   if (!Number.isInteger(coats)) throw new RangeError('Podaj całkowitą liczbę warstw.');
   const capacity = required(v.coverage, 3, 18, 'Wydajność');
   const liters = area * coats / capacity;
-  const rows = [pack(v.product, withReserve(v, liters), chosen.pack, 'l')];
+  const rows = [materialPack(v, v.product, withReserve(v, liters), chosen.pack, 'l', 'Farba · opakowanie z etykiety', .1, 25)];
   if (v.primer === 'yes') rows.push(pack('grunt', withReserve(v, area * .1), 5, 'l'));
   return result(rows, [['Powierzchnia', area, 'm²'], ['Litry przed zapasem', liters, 'l'], ['Litry z zapasem', rows[0].requirement, 'l']],
-    chosen.scope + '. Przy chłonnym lub chropowatym podłożu wpisz wydajność z próby na ścianie. Grunt i farbę dobierz do zaleceń producenta.',
+    (v.packageMode === 'custom' ? 'Wydajność własnej farby odczytaj z etykiety.' : chosen.scope + '.') + ' Przy chłonnym lub chropowatym podłożu wpisz wydajność z próby na ścianie. Grunt i farbę dobierz do zaleceń producenta.',
     { kind: 'paint', area, coats, liters });
 }
 
@@ -256,7 +278,7 @@ export function cost(rows, getPrice) {
   let total = 0;
   let missing = 0;
   const items = rows.map(row => {
-    const price = getPrice(row.code);
+    const price = getPrice(row.priceKey ?? row.code);
     const cents = typeof price === 'number' && Number.isFinite(price) && price >= 0 ? Math.round(price * 100) : null;
     const value = cents === null ? null : Math.round(row.quantity * cents);
     if (value === null) missing++;
