@@ -10,6 +10,7 @@ Serwis demonstracyjny jest statyczny. Formularz symuluje wysyłkę, a strony HTM
 | --- | --- | --- |
 | `demo-v1.0` | `archive/demo-v1.0` | Pierwsze działające wydanie A/B/C/D. |
 | `demo-v1.1` | `archive/demo-v1.1` | Fotografie, płynne odsłanianie, wzorniki i tekstury, pasek Funduszy Europejskich. |
+| `demo-v1.2` | `archive/demo-v1.2` | Tekstowe menu wariantu D z przyciemnianym tłem. |
 
 Publikacja bieżącego demo korzysta z gałęzi `main` i katalogu `/(root)`. Tag i gałąź archiwalna wskazują ten sam commit danego wydania. Każda zawiera komplet stron, skryptów i zasobów potrzebnych do samodzielnego uruchomienia.
 
@@ -21,14 +22,14 @@ GitHub Pages publikuje z gałęzi `main`. Publikację starszego wydania wykonaj 
 git switch main
 git pull --ff-only origin main
 git fetch origin --tags
-tag=demo-v1.0
+tag=demo-v1.1
 git restore --source="$tag" --staged --worktree -- . ':(exclude)README.md'
 git diff --cached --stat
 git commit -m "Przywróć demo z $tag"
 git push origin main
 ```
 
-Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do B, C i D. Aby powrócić do wydania `demo-v1.1`, powtórz procedurę z tym tagiem. Każdy kolejny tag można opublikować w ten sam sposób. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
+Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do B, C i D. Tag `demo-v1.1` przywraca menu D sprzed przebudowy. Powtórzenie procedury z tagiem `demo-v1.2` ponownie publikuje przebudowane menu. Każdy kolejny tag można opublikować w ten sam sposób. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
 
 ### Przełączenie bez commita
 
