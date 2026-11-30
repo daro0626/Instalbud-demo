@@ -103,7 +103,7 @@
 
   /* ---------- wejścia elementów przy przewijaniu ---------- */
   const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
-  if (io) $$('.sec-h,.cat,.step,.trust>*,.end,.svc,.ins,.tools-wrap,.firma>*,.kontakt>*,.two>*,.calc,.studio,.tool-l li,.pts li,.ticks li,.eu-page,.note').forEach(el => { el.classList.add('rv'); io.observe(el); });
+  if (io) $$('.sec-h,.cat,.step,.trust>*,.end,.svc,.ins,.tools-wrap,.firma>*,.kontakt>*,.two>*,.calc,.tool-l li,.pts li,.ticks li,.eu-page,.note').forEach(el => { el.classList.add('rv'); io.observe(el); });
 
   /* ---------- płynne odsłanianie załadowanych zdjęć ---------- */
   if (!reduce.matches && 'IntersectionObserver' in window) {
@@ -170,13 +170,6 @@
     run();
     box.classList.remove('bump');
     send.addEventListener('click', () => { if (last) ss.set('ib-calc', last); });
-  });
-
-  /* ---------- wizualizator kolorów ---------- */
-  $$('[data-studio]').forEach(st => {
-    const pick = b => { const g = b.closest('[role=radiogroup]'); $$('[role=radio]', g).forEach(x => { const on = x === b; x.setAttribute('aria-checked', on); x.tabIndex = on ? 0 : -1; }); st.style.setProperty(b.dataset.var, b.dataset.val); const n = $(`[data-name="${b.dataset.var}"]`, st); if (n && b.dataset.label) n.textContent = b.dataset.label; };
-    st.addEventListener('click', e => { const b = e.target.closest('[role=radio]'); if (b) pick(b); });
-    st.addEventListener('keydown', e => { const b = e.target.closest('[role=radio]'); const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!b || !d) return; e.preventDefault(); const all = $$('[role=radio]', b.closest('[role=radiogroup]')); const n = all[(all.indexOf(b) + d + all.length) % all.length]; n.focus(); pick(n); });
   });
 
   /* ---------- formularz zapytania (demo) ---------- */
