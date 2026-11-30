@@ -241,15 +241,15 @@ body.dd-open::after{opacity:1}
 
 /* UE i stopka */
 .eu{background:#fff;color:#1B2230;color-scheme:light}
-.eu-in{max-width:var(--wrap,1240px);margin:0 auto;padding:26px max(5vw,18px)}
-.eu-marks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.eu-marks span{display:flex;flex-direction:column;justify-content:center;min-height:62px;border:1.5px dashed #9AA4B3;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;color:#2B3444;line-height:1.25;background:#fff}
-.eu-marks small{font-weight:450;color:#5A6474;font-size:12px}
-.eu-t{margin:0;font-size:14.5px}
-.eu-t a,.ft .eu-t a{color:#0B3D91;text-decoration:underline}
-.eu-note{margin:6px 0 0;font-size:13px;color:#5A6474}
+.eu-in{max-width:var(--wrap,1240px);margin:0 auto;padding:16px max(5vw,18px);display:flex;align-items:center;justify-content:space-between;gap:14px 28px}
+.eu-marks{display:block;width:min(66%,720px);height:auto;animation:euIn .38s ease-out both}
+@keyframes euIn{from{opacity:0}to{opacity:1}}
+.eu-t{margin:0;font-size:.81rem;line-height:1.45}
+.eu-t a,.ft .eu-t a{color:#243852;text-decoration:underline;text-underline-offset:.2em}
+.eu-t span{display:block;color:#525B68}
 .sec-eu{background:#fff;color:#1B2230;--ink:#1B2230;--ink2:#3C4456;--muted:#525B68;--line:rgba(27,34,48,.12)}
 .eu-page{max-width:900px}
+.eu-page .eu-marks{width:100%;margin-bottom:28px}
 .ft-in{max-width:var(--wrap,1240px);margin:0 auto;padding:64px max(5vw,18px) 40px;display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:32px;font-size:15px}
 .ft ul{list-style:none;margin:0;padding:0}
 .ft li{padding:3px 0}
@@ -310,7 +310,9 @@ body.dd-open::after{opacity:1}
   .cats,.cats-s,.insp,.insp-l,.calc-f,.row2,.dl{grid-template-columns:1fr}
   .cats{gap:14px}
   .ft-in{grid-template-columns:1fr}
-  .eu-marks{grid-template-columns:1fr 1fr}
+  .eu-in{flex-direction:column;align-items:flex-start;gap:8px}
+  .eu-in .eu-marks{width:100%;max-width:520px}
+  .eu-t span{display:inline-block;margin-left:8px}
 }
 @media (orientation:landscape) and (max-height:500px){
   body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
