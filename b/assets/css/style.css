@@ -68,9 +68,10 @@ a:hover .arr,a:focus-visible .arr{transform:translateX(6px)}
 .v-d .cat-art>.site-photo{aspect-ratio:4/3}
 .phero-art:has(>.site-photo){width:100%}
 .photo-pending{opacity:0}
-.photo-visible{opacity:1;transition:opacity .72s ease-out}
+.photo-visible{opacity:1;animation:photoIn .72s ease-out both}
+@keyframes photoIn{from{opacity:0}to{opacity:1}}
 .phero-bg .photo-pending:not(.photo-visible){opacity:0}
-@media (prefers-reduced-motion:reduce){.photo-pending{opacity:1}}
+@media (prefers-reduced-motion:reduce){.photo-pending{opacity:1}.photo-visible{animation:none}}
 .company-proof{display:grid;gap:22px;align-content:center}
 
 /* ===== NAGŁÓWEK — menu tekstowe na środku ===== */
