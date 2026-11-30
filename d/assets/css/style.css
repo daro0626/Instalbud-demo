@@ -396,6 +396,10 @@ body.v-d.dd-open::after{pointer-events:auto}
   .v-d .mm-text-list a{font-size:1.02rem}
 }
 
+@media (prefers-reduced-motion:reduce){
+  .v-d .nav,.v-d .mm-text,.v-d .mm-text-list li,body.v-d::after{transition:none!important}
+}
+
 /* ===== STRONA GŁÓWNA — przejazd kamery ===== */
 .v-d.home main{position:relative;z-index:1}
 .v-d.home .ft{position:relative;z-index:2}
