@@ -321,6 +321,30 @@ body.dd-open::after{opacity:1}
   .js .rv{opacity:1;transform:none;filter:none}
 }
 
+/* Układ demo A–E i pasek projektu */
+:root{--content-rail:clamp(1080px,84vw,2176px)}
+.eu{position:relative;z-index:3;border-bottom:1px solid #e8e9eb}
+.eu-in{padding-block:10px}
+.eu-in .eu-marks{width:min(100%,760px);max-width:64%}
+.gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,28px)}
+.gallery-grid img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.cinema-links,.home .sec-firma:has(.gallery-grid){position:relative;background:var(--bg)}
+@media(min-width:1440px){
+  .wrap,.hero-in,.hd-in,.ft-in,.eu-in,.hero-cats{max-width:var(--content-rail);padding-inline:clamp(20px,2.1vw,48px)}
+  .sec{padding-block:clamp(65px,5.6vw,120px)}
+  .hero-photo,.blocks-wrap{max-width:min(100%,800px)}
+  .mm-wide:not(.mm-text){width:min(var(--content-rail),94vw)}
+}
+@media(max-width:639px){
+  .eu-in{padding:9px 16px;gap:4px}
+  .eu-in .eu-marks{max-width:100%}
+  .eu-t{font-size:.77rem}
+  .vsw{gap:0;max-width:calc(100vw - 12px)}
+  .vsw-l{padding-inline:6px}
+}
+@media(max-width:359px){.vsw-l{display:none}}
+@media(max-width:780px){.gallery-grid{grid-template-columns:1fr}}
+
 body{font-size:16.5px}
 .display{font-family:var(--font-d);font-weight:700;font-size:clamp(2.7rem,5.6vw,5.2rem);line-height:1;letter-spacing:-.04em;margin:0 0 .35em}
 .grad{background:linear-gradient(90deg,#FFD993,#FF6B73 60%,#C7A6FF);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:shimmer 8s ease-in-out infinite alternate}
@@ -414,3 +438,7 @@ body{font-size:16.5px}
 @media (max-width:1180px){:root{--hd-h:118px}.hd-in{grid-template-rows:66px 52px}}
 @media (max-width:900px){.hero-in{grid-template-columns:1fr;min-height:0}.scene-f{order:-1;max-width:640px;justify-self:center;width:100%}.scene-tip{position:static;margin:8px 0 0;max-width:none}.hero-note{position:static;margin-top:4px}}
 @media (max-width:639px){:root{--hd-h:64px}.hd-in{grid-template-rows:64px}.sc-list{grid-template-columns:1fr}}
+
+/* Pasek finansowania znajduje się w naturalnym przepływie strony. */
+.phero{margin-top:0;padding-top:clamp(36px,5.2vw,80px)}
+ .hero{margin-top:0;padding-top:0}

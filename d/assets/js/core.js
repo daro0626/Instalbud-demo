@@ -210,11 +210,9 @@
   const syncVersions = () => {
     const hash = location.hash;
     const anchored = hash && document.getElementById(hash.slice(1));
+    const query = location.pathname.endsWith('/katalog.html') ? location.search : '';
     versions.forEach(([link, href]) => {
-      link.href = anchored && hash !== '#menu' ? href + hash : href;
-      if (anchored && hash === '#inspiracje' && document.body.classList.contains('home') && link.dataset.variant === 'd') {
-        link.href = new URL('inspiracje.html', link.href);
-      }
+      link.href = href + query + (anchored && hash !== '#menu' ? hash : '');
     });
   };
   syncVersions();

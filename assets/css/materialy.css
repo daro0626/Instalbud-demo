@@ -134,3 +134,5 @@
 .planner-controls .opening-list{min-inline-size:0}
 .planner-result a{overflow-wrap:anywhere}
 .home #opinie{position:relative;background:var(--bg)}
+.planner-page .hd.is-solid{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(max-width:620px){.basket caption{display:block;width:100%;margin-bottom:13px}}

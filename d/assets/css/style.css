@@ -323,6 +323,30 @@ body.dd-open::after{opacity:1}
   .js .rv{opacity:1;transform:none;filter:none}
 }
 
+/* Układ demo A–E i pasek projektu */
+:root{--content-rail:clamp(1080px,84vw,2176px)}
+.eu{position:relative;z-index:3;border-bottom:1px solid #e8e9eb}
+.eu-in{padding-block:10px}
+.eu-in .eu-marks{width:min(100%,760px);max-width:64%}
+.gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,28px)}
+.gallery-grid img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.cinema-links,.home .sec-firma:has(.gallery-grid){position:relative;background:var(--bg)}
+@media(min-width:1440px){
+  .wrap,.hero-in,.hd-in,.ft-in,.eu-in,.hero-cats{max-width:var(--content-rail);padding-inline:clamp(20px,2.1vw,48px)}
+  .sec{padding-block:clamp(65px,5.6vw,120px)}
+  .hero-photo,.blocks-wrap{max-width:min(100%,800px)}
+  .mm-wide:not(.mm-text){width:min(var(--content-rail),94vw)}
+}
+@media(max-width:639px){
+  .eu-in{padding:9px 16px;gap:4px}
+  .eu-in .eu-marks{max-width:100%}
+  .eu-t{font-size:.77rem}
+  .vsw{gap:0;max-width:calc(100vw - 12px)}
+  .vsw-l{padding-inline:6px}
+}
+@media(max-width:359px){.vsw-l{display:none}}
+@media(max-width:780px){.gallery-grid{grid-template-columns:1fr}}
+
 
 body{background:var(--bg);color:var(--ink);font-family:var(--font-b)}
 ::selection{background:var(--gold);color:#0A1120}
@@ -548,3 +572,15 @@ body.v-d.dd-open::after{pointer-events:auto}
   .scn-1 .ph-note{top:auto;bottom:12px;left:18px;right:18px;text-align:left}
   .facts b{font-size:1.7rem}}
 @media (prefers-reduced-motion:reduce){.cam{animation:none}.cam-seam{display:none}.phero-bg .ph{animation:none}.cue i{animation:none}}
+
+/* Pasek finansowania znajduje się w naturalnym przepływie strony. */
+.phero{margin-top:0;padding-top:clamp(36px,5.2vw,80px)}
+ .scn-1{margin-top:0;padding-top:clamp(26px,4.4vw,68px)}
+
+@media(max-width:639px){
+ .scn-1 .scn-in{padding-top:12px}
+ .scn-1 .hero-cta{flex-wrap:wrap;gap:8px;margin-top:18px}
+ .scn-1 .hero-cta .btn{min-height:44px;padding-inline:12px;font-size:.88rem}
+ .cam{animation-duration:.65s}
+ .js .hero .ln,.js .hero .kicker,.js .hero-lead,.js .hero-cta,.js .hero-meta{animation-duration:.65s;animation-delay:.06s}
+}
