@@ -498,7 +498,7 @@ body.v-e.dd-open::after{pointer-events:auto}
 .step.in a::after{transform:scaleX(1)}
 .step a:hover{transform:translateY(-5px);background:rgba(13,22,40,.92)}
 .step-k{font-family:var(--font-d);font-size:2.4rem;line-height:1;color:var(--gold);font-weight:400}
-.step-n{font-family:var(--font-d);font-weight:560;font-size:1.3rem;line-height:1.2}
+.step-n{font-family:var(--font-d);font-weight:560;font-size:1.3rem;line-height:1.2;color:var(--ink)}
 .step-d{color:var(--ink2);font-size:15px}
 .step .arr{margin-top:auto;padding-top:8px;color:var(--gold)}
 .scn .tool-l{background:rgba(9,15,28,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
