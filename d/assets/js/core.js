@@ -19,6 +19,7 @@
   const alignTextMenu = li => {
     const button = $('[data-dd]', li);
     const menu = $('[data-text-menu]', li);
+    if (!menu) return;
     const box = button.getBoundingClientRect();
     const center = box.left + box.width / 2;
     const minCenter = menu.offsetWidth / 2 + 14;
@@ -29,7 +30,7 @@
     li.classList.toggle('open', open);
     $('[data-dd]', li).setAttribute('aria-expanded', open);
     const menu = $('[data-text-menu]', li);
-    menu.toggleAttribute('inert', !open);
+    if (menu) menu.toggleAttribute('inert', !open);
     if (open && !mobile.matches) alignTextMenu(li);
     const anyOpen = lis.some(item => item.classList.contains('open'));
     hd.classList.toggle('dd-on', anyOpen);
