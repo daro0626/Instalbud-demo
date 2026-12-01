@@ -29,7 +29,14 @@
     li.classList.toggle('open', open);
     $('[data-dd]', li).setAttribute('aria-expanded', open);
     const menu = $('[data-text-menu]', li);
-    if (menu) menu.toggleAttribute('inert', !open);
+    if (menu) {
+      if (open) menu.removeAttribute('aria-hidden');
+      else menu.setAttribute('aria-hidden', 'true');
+      for (const link of $$('a', menu)) {
+        if (open) link.removeAttribute('tabindex');
+        else link.tabIndex = -1;
+      }
+    }
     if (open && !mobile.matches) alignTextMenu(li);
     if (open && mobile.matches && menu) menu.scrollTop = 0;
     const anyOpen = lis.some(item => item.classList.contains('open'));
@@ -83,7 +90,11 @@
       const current = links.indexOf(document.activeElement);
       const direction = e.key === 'ArrowDown' ? 1 : -1;
       const next = current < 0 && direction < 0 ? links.length - 1 : (current + direction + links.length) % links.length;
-      links[next].focus();
+      const target = links[next];
+      if (getComputedStyle(target).visibility === 'visible') target.focus();
+      if (document.activeElement !== target) requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (li.classList.contains('open')) target.focus();
+      }));
     });
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-dd-li]')) closeAll(); });

@@ -111,7 +111,7 @@ body.dd-open::after,body.menu-open::after{opacity:1;pointer-events:auto}
   padding:0 6px 6px;overflow-y:auto;overscroll-behavior:contain;
   visibility:hidden;pointer-events:none;transition:visibility 0s .23s;
 }
-.has-dd.open>.mm-text{visibility:visible;pointer-events:auto;transition-delay:0s}
+.has-dd.open>.mm-text{visibility:visible;pointer-events:auto;transition:none}
 .mm-text-list{margin:0;padding:0;list-style:none}
 .mm-text-list>li{opacity:0;transform:translateY(-3px);transition:opacity .22s ease,transform .24s ease}
 .has-dd.open .mm-text-list>li{opacity:1;transform:none;transition-duration:.36s;transition-delay:calc(var(--i,0) * 78ms)}
@@ -309,6 +309,7 @@ body.dd-open::after,body.menu-open::after{opacity:1;pointer-events:auto}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
   .js .rv{opacity:1;transform:none;filter:none}
+  .nav,.mm-text{transition:none!important}
 }
 
 /* Układ demo A–E i pasek projektu */
