@@ -1,4 +1,4 @@
-/* Wspólne zachowania trzech wersji. Bez bibliotek; treść i linki działają także bez JS. */
+/* Wspólne zachowania pięciu wersji. Bez bibliotek; treść i linki działają także bez JS. */
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -31,6 +31,7 @@
     const menu = $('[data-text-menu]', li);
     if (menu) menu.toggleAttribute('inert', !open);
     if (open && !mobile.matches) alignTextMenu(li);
+    if (open && mobile.matches && menu) menu.scrollTop = 0;
     const anyOpen = lis.some(item => item.classList.contains('open'));
     hd.classList.toggle('dd-on', anyOpen);
     document.body.classList.toggle('dd-open', anyOpen && !mobile.matches);
@@ -95,9 +96,15 @@
     document.body.classList.toggle('menu-open', open);
     document.documentElement.classList.toggle('menu-open', open);
     if (!open) closeAll();
+    for (const section of ['main','.eu','.ft','.vsw']) $(section)?.toggleAttribute('inert', open && mobile.matches);
+    if (open) nav.scrollTop = 0;
     solid();
   };
-  burger.addEventListener('click', () => setMenu(burger.getAttribute('aria-expanded') !== 'true'));
+  burger.addEventListener('click', event => {
+    const open = burger.getAttribute('aria-expanded') !== 'true';
+    setMenu(open);
+    if (open && event.detail === 0) $('button', nav).focus();
+  });
   nav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
   const resetMenu = () => setMenu(false);
   if (mobile.addEventListener) mobile.addEventListener('change', resetMenu);
@@ -151,6 +158,16 @@
   /* ---------- formularz zapytania (demo) ---------- */
   $$('[data-kat]').forEach(a => a.addEventListener('click', () => ss.set('ib-kat', a.dataset.kat)));
   $$('[data-form]').forEach(form => {
+    const requestedService = new URLSearchParams(location.search).get('usluga');
+    const serviceLabels = new Map([
+      ['wycena','Wycena z projektu'],['blacha','Blacha cięta na wymiar'],
+      ['pomiar','Pomiar na budowie'],['transport','Transport z rozładunkiem HDS'],
+    ]);
+    const topic = $('[data-service-topic]', form);
+    if (topic && serviceLabels.has(requestedService)) {
+      topic.textContent=serviceLabels.get(requestedService);
+      topic.hidden=false;
+    }
     const msg = $('.form-msg', form);
     form.addEventListener('submit', e => { e.preventDefault(); if (!form.checkValidity()) { form.reportValidity(); return; } msg.textContent = 'Wersja demonstracyjna: zapytanie nie zostało wysłane ani zapisane. Docelowo trafi do biura handlowego składu.'; });
     $('button[type=submit]', form).disabled = false;
@@ -168,7 +185,7 @@
   const syncVersions = () => {
     const hash = location.hash;
     const anchored = hash && document.getElementById(hash.slice(1));
-    const query = location.pathname.endsWith('/katalog.html') ? location.search : '';
+    const query = /\/(katalog|kontakt)\.html$/.test(location.pathname) ? location.search : '';
     versions.forEach(([link, href]) => {
       link.href = href + query + (anchored && hash !== '#menu' ? hash : '');
     });

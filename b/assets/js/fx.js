@@ -32,7 +32,7 @@
     const rr = (x, y, w, h, rad) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, rad) : ctx.rect(x, y, w, h); };
     function draw(t) {
       ctx.clearRect(0, 0, W, H);
-      const bw = W * .72 / COLS, bh = bw * .46, X0 = (W - bw * COLS) / 2, GY = H * .9;
+      const bw = Math.min(W * .72 / COLS, H * .145), bh = bw * .46, X0 = (W - bw * COLS) / 2, GY = H * .9;
       const fade = t > total - T_FADE ? 1 - (t - (total - T_FADE)) / T_FADE : 1;
       ctx.globalAlpha = fade;
       // grunt i cień
