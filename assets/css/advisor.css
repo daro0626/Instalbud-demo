@@ -25,6 +25,37 @@ body.menu-open .advisor-bubble { visibility:hidden }
   font:580 .76rem/1.15 var(--font-b); text-decoration:underline; text-underline-offset:.2em;
   cursor:pointer; white-space:nowrap;
 }
+.advisor-about-symbol { display:none }
+@media (min-width:1181px) {
+  .hd-in { grid-template-columns:max-content minmax(0,1fr) max-content; column-gap:12px; }
+}
+@media (min-width:1181px) and (max-width:1399px) {
+  :root { --hd-h:calc(var(--hd-row1,64px) + 52px); }
+  .hd-in {
+    grid-template-columns:minmax(0,1fr) auto; grid-template-rows:var(--hd-row1,64px) 52px;
+    height:auto; row-gap:0;
+  }
+  .hd-in .nav {
+    grid-column:1/-1; grid-row:2; width:100%; display:flex; justify-content:center; border-top:1px solid var(--line);
+  }
+  .hd-in .hd-act { grid-column:2; grid-row:1; }
+}
+@media (min-width:1400px) and (max-width:1740px) {
+  .hd-in .nav-l { gap:3px; }
+  .hd-in .nav-l>li> :is(.nav-a,.nav-b) { padding-inline:7px; }
+  .hd-act { gap:7px; }
+}
+@media (max-width:359px) {
+  .hd-in { padding-inline:10px; column-gap:5px; }
+  .hd-in .brand-w { font-size:clamp(1.15rem,6.25vw,1.5rem); }
+  .hd-in .brand-s { font-size:.57rem; white-space:nowrap; }
+  .advisor-about-link { min-width:44px; text-decoration:none; }
+  .advisor-about-text { display:none }
+  .advisor-about-symbol {
+    display:inline-grid; place-items:center; width:19px; height:19px; border:1px solid currentColor;
+    border-radius:50%; font:650 .83rem/1 var(--font-b);
+  }
+}
 html.advisor-stack { scroll-padding-bottom:116px }
 html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bottom,0px)) }
 .advisor-dialog {
@@ -149,7 +180,7 @@ body:has(.advisor-checkout[open]) .advisor-chat::backdrop { display:none }
 .advisor-dialog [hidden] { display:none }
 @media(max-width:639px){
   .advisor-bubble { bottom:var(--advisor-lift,calc(70px + env(safe-area-inset-bottom,0px))); font-size:.82rem; }
-  .hd-act:has(.advisor-header-launch) { gap:3px }
+  .hd-act { gap:3px }
   .advisor-about-link { padding-inline:0; font-size:.72rem; }
   .advisor-basket-actions { justify-content:space-between; flex:auto; }
   .advisor-basket-actions .advisor-primary { flex:1 1 140px; }

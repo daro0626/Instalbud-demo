@@ -14,7 +14,7 @@ function mount(){
   const fragment=document.createElement('template');
   const icon='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h9m-9 3.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   fragment.innerHTML=`
-    <button class="advisor-about-link" type="button" aria-haspopup="dialog" aria-controls="ib-advisor-about">O asystencie</button>
+    <button class="advisor-about-link" type="button" aria-haspopup="dialog" aria-controls="ib-advisor-about" aria-label="O asystencie"><span class="advisor-about-text">O asystencie</span><span class="advisor-about-symbol" aria-hidden="true">i</span></button>
     <button class="advisor-header-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor" aria-label="Otwórz doradcę" title="Doradca INSTALBUD">${icon}</button>
     <div class="advisor-bubble" hidden>
       <button class="advisor-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor">${icon}<span>Doradca INSTALBUD</span></button>
@@ -24,7 +24,7 @@ function mount(){
       <header class="advisor-head">
         <div><h2 id="ib-advisor-title">Doradca INSTALBUD</h2><p id="ib-advisor-mode">Tryb demonstracyjny • symulowane ceny, dostępność i terminy</p></div>
         <button type="button" class="advisor-close" data-advisor-close aria-label="Zamknij doradcę" title="Zamknij doradcę">×</button>
-        <div class="advisor-tools"><button type="button" data-advisor-about aria-haspopup="dialog" aria-controls="ib-advisor-about">O asystencie</button><button type="button" data-advisor-reset>Nowa rozmowa</button></div>
+        <div class="advisor-tools"><button type="button" data-advisor-about aria-haspopup="dialog" aria-controls="ib-advisor-about" aria-label="O asystencie"><span class="advisor-about-text">O asystencie</span><span class="advisor-about-symbol" aria-hidden="true">i</span></button><button type="button" data-advisor-reset>Nowa rozmowa</button></div>
       </header>
       <div class="advisor-transcript" role="log" aria-label="Rozmowa" aria-relevant="additions text" tabindex="0"></div>
       <div class="advisor-compose">
