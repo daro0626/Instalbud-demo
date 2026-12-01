@@ -16,6 +16,7 @@ Serwis demonstracyjny jest statyczny. Formularz symuluje wysyłkę, a strony HTM
 | `demo-v2.2` | `archive/demo-v2.2` | Pierwsze ekrany na telefonie, menu tekstowe A–E, poradniki, podstrony usług i kosztorysy PDF. |
 | `demo-v2.3` | `archive/demo-v2.3` | Doradca i koszyk demonstracyjny, pionowe menu na telefonie, wspólne nazwy i jednostki materiałów oraz poprawione kosztorysy PDF. |
 | `demo-v2.4` | `archive/demo-v2.4` | Pływający doradca, obsługa kontekstu, poprawki animacji i czytelniejsze nagłówki A. |
+| `demo-v2.5` | `archive/demo-v2.5` | Zamykany dymek po 15 sekundach, symulacja dostawy i płatności oraz podgląd animacji podłogi w D. |
 
 Publikacja bieżącego demo korzysta z gałęzi `main` i katalogu `/(root)`. Tag i gałąź archiwalna wskazują ten sam commit danego wydania. Każda zawiera komplet stron, skryptów i zasobów potrzebnych do samodzielnego uruchomienia.
 
@@ -34,7 +35,7 @@ git commit -m "Przywróć demo z $tag"
 git push origin main
 ```
 
-Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do wariantów dostępnych w danym wydaniu. Tag `demo-v1.1` przywraca menu D sprzed przebudowy. Tag `demo-v1.2` przywraca fotograficzne D z przebudowanym menu. Wybierz `demo-v2.1`, aby przywrócić wygląd sprzed zmian w menu i poradnikach. Wybierz `demo-v2.2`, aby wrócić do wydania z kosztorysami PDF. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
+Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do wariantów dostępnych w danym wydaniu. Tag `demo-v1.1` przywraca menu D sprzed przebudowy. Tag `demo-v1.2` przywraca fotograficzne D z przebudowanym menu. Wybierz `demo-v2.1`, aby przywrócić wygląd sprzed zmian w menu i poradnikach. Wybierz `demo-v2.2`, aby wrócić do wydania z kosztorysami PDF, lub `demo-v2.4`, aby przywrócić doradcę i planer D sprzed publikacji wzorca animacji. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
 
 ### Przełączenie bez commita
 
@@ -56,7 +57,7 @@ Otwórz [podgląd lokalny](http://127.0.0.1:8173/). Podgląd korzysta z plików 
 
 ## Testy i odbiór
 
-`node --test tests/*.test.mjs` uruchamia testy planerów, doradcy, koszyka i nawigacji A–E. Dane katalogowe i testowe są dostępne w `assets/js/catalog-data.mjs` oraz `assets/js/demo-stock.mjs`. [Raport odbiorczy 2.4](docs/odbior-demo-v2.4.md) · [Raport odbiorczy 2.3](docs/odbior-demo-v2.3.md) · [Raport odbiorczy 2.2](docs/odbior-demo-v2.2.md) · [Raport odbiorczy 2.1](docs/odbior-demo-v2.1.md) · [Raport odbiorczy 2.0](docs/odbior-demo-v2.0.md).
+`node --test tests/*.test.mjs` uruchamia testy planerów, doradcy, koszyka i nawigacji A–E. Dane katalogowe i testowe są dostępne w `assets/js/catalog-data.mjs` oraz `assets/js/demo-stock.mjs`. [Raport odbiorczy 2.5](docs/odbior-demo-v2.5.md) · [Raport odbiorczy 2.4](docs/odbior-demo-v2.4.md) · [Raport odbiorczy 2.3](docs/odbior-demo-v2.3.md) · [Raport odbiorczy 2.2](docs/odbior-demo-v2.2.md) · [Raport odbiorczy 2.1](docs/odbior-demo-v2.1.md) · [Raport odbiorczy 2.0](docs/odbior-demo-v2.0.md).
 
 ## Źródła materiałów
 
