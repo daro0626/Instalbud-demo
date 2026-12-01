@@ -1,6 +1,6 @@
-import { calculate, cost, defaults, PAINTS, decimal, pln, purchaseRow, facadeFinishUse } from './planner-engine.mjs?v=2.3';
-import { demoPaint, demoProducts, demoColors, demoFulfillment } from './demo-stock.mjs?v=2.3';
-import { product, material, purchaseLabel, priceUnit, needLabel, unitPrice } from './material-labels.mjs?v=2.3';
+import { calculate, cost, defaults, PAINTS, FLOORS, decimal, pln, purchaseRow, facadeFinishUse } from './planner-engine.mjs?v=2.4';
+import { demoPaint, demoProducts, demoColors, demoFulfillment } from './demo-stock.mjs?v=2.4';
+import { product, material, purchaseLabel, priceUnit, needLabel, unitPrice } from './material-labels.mjs?v=2.4';
 
 export const examples = [
   'Czy mogę u was zamówić farbę Ceresit? Potrzebuję 20 litrów.',
@@ -18,10 +18,10 @@ const normalize = text => text.toLocaleLowerCase('pl').normalize('NFD')
   .replace(/(\d)\s*,\s*(\d)/g,'$1.$2').replace(numberWords,(_,word)=>wordsToNumber[word]);
 const numeric = '(\\d{1,6}(?:\\.\\d+)?)';
 const reading = (text, unit) => {
-  const match=text.match(new RegExp(`(?:^|[^\\w.])${numeric}\\s*(?:${unit})(?=$|[^a-z0-9])`));
+  const match=[...text.matchAll(new RegExp(`(?:^|[^\\w.])${numeric}\\s*(?:${unit})(?=$|[^a-z0-9])`,'g'))].at(-1);
   return match ? Number(match[1]) : undefined;
 };
-const dimensions = new RegExp(`${numeric}\\s*(?:m\\s*)?(?:[x×]|na)\\s*${numeric}\\s*(?:m\\s*)?(?:[x×]\\s*${numeric}\\s*(?:m)?\\b)?`);
+const dimensions = new RegExp(`${numeric}\\s*(?:m\\s*)?(?:[x×]|na)\\s*${numeric}\\s*(?:m\\s*)?(?:[x×]\\s*${numeric}\\s*(?:m)?\\b)?`,'g');
 const range = (n,low,high) => Number.isFinite(n) && n>=low && n<=high;
 const oneOff = (word, base) => {
   if(Math.abs(word.length-base.length)>1 || word[0]!==base[0]) return false;
@@ -40,6 +40,29 @@ export function containsPersonalData(text) {
   return /[\w.%+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?48[ .-]?)?(?:\d[ .-]?){8}\d|\b\d{2}-\d{3}\b|\b(?:ulica|nazywam sie|moje nazwisko|moj adres|moj telefon|moj mail)\b|\bul\.\s+\S/i.test(normalize(text));
 }
 
+// Bind a short answer only to the polarity of the question we actually asked.
+const polarity = /^(?:(?:jednak|raczej|oczywiscie)\s+)?(nie(?:\s+ma(?:m)?)?|bez|tak|jest|mam)(?=$|[\s,.!?;])/;
+function shortAnswer(text) {
+  const match=polarity.exec(text);
+  if (!match) return;
+  const rest=text.slice(match[0].length).trim();
+  if (rest && !/^[,.!?;]|^(?:powierzchnia|wymiary|kolor|ilosc|pomieszczenie|[0-9])\b/.test(rest)) return;
+  return /^(nie|bez)/.test(match[1]) ? 'no' : 'yes';
+}
+function optionAnswer(text,subject) {
+  const option=new RegExp(subject.source,'g');
+  const match=[...text.matchAll(option)].at(-1);
+  if(!match) return;
+  const before=text.slice(0,match.index);
+  const after=text.slice(match.index+match[0].length);
+  return /\b(?:bez|brak|nie (?:mam|ma|bedzie|chce|licz|dolicz))\s*$/.test(before) ||
+    /^[^\w]*\s*(?:nie ma|nie bedzie|nie potrzeba|nie liczymy)\b/.test(after)?'no':'yes';
+}
+const named = (text,label) => {
+  const match=[...text.matchAll(new RegExp(`\\b(?:${label})\\s*(?:to\\s+|[:=]\\s*)?${numeric}(?=$|[^0-9.])`,'g'))].at(-1);
+  return match && Number(match[1]);
+};
+
 function parse(text) {
   const liters=reading(text,'l|lit(?:er(?:y|ow)?|r(?:a|y|ow|uw)?)?');
   const area=reading(text,'m2|m\\s*kw\\.?|metr(?:y|ow)?\\s+kwadratow(?:e|ych)|kwadrat(?:y|ow)');
@@ -51,17 +74,18 @@ function parse(text) {
   const coats=reading(text,'warstw(?:a|y|e)?');
   const degrees=reading(text,'°|stop(?:ien|nie|ni)');
   const depth=reading(text,'cm');
-  const dim=text.match(dimensions)?.slice(1).map(token=>token===undefined?undefined:Number(token));
+  const dim=[...text.matchAll(dimensions)].at(-1)?.slice(1).map(token=>token===undefined?undefined:Number(token));
   const color=/\bszar\w*|\bpopiel\w*/.test(text)?'szary':/\bbezow\w*/.test(text)?'bezowy':
     /\bkremow\w*/.test(text)?'kremowy':/\bbial\w*/.test(text)?'bialy':
     /\b(inny|dodatkowy|wlasny) kolor\b|\b(ral|ncs)\s*\d|\b(niebiesk|zielon|zolt|czerwon|rozow|fioletow|czarn)\w*/.test(text)?'indywidualny':undefined;
   const room=[[/salon\w*/,'salon'],[/sypialn\w*/,'sypialnia'],[/kuchn\w*/,'kuchnia'],
     [/lazien\w*/,'łazienka'],[/korytarz\w*/,'korytarz'],[/garaz\w*/,'garaż'],[/pokoj\w*/,'pokój']]
     .find(([pattern])=>pattern.test(text))?.[1];
-  const heated=/(?:bez|nie mam|nie ma)\s+(?:ogrzew\w*|podlogowk\w*)/.test(text)?'no':
-    /ogrzew\w*\s+(?:podlog\w*|w podlodze)|podlogowk\w*|ogrzewan\w*.*\btak\b/.test(text)?'yes':undefined;
-  const transport=/\bdostaw\w*|\bwysyl\w*|\bdowoz\w*|\bdowiez\w*|\bkurier\w*/.test(text)?'delivery':
-    /\bodbio?r\w*|\bodebr\w*|\bodbiore\b/.test(text)?'pickup':undefined;
+  const heated=optionAnswer(text,/\bogrzew\w*|\bpodlogowk\w*/);
+  const insulation=optionAnswer(text,/\bwel(?:n|e)\w*|\bizolacj\w*/);
+  const ceiling=optionAnswer(text,/\bsufit\w*/);
+  const movement=[...text.matchAll(/\b(?:bez\s+)?(dostaw|wysyl|dowoz|dowiez|kurier|odbio?r|odebr|odbiore)\w*/g)].at(-1);
+  const transport=movement?(/^(odb|odebr)/.test(movement[1])!==movement[0].startsWith('bez ')?'pickup':'delivery'):undefined;
   const sku=[
     [/ct\s*[- ]?83\b/,'ct83'],[/ct\s*[- ]?85\b/,'ct85'],[/ct\s*[- ]?74\b|\bsilikonow\w* tynk|tynk\w* silikonow/,'ct74'],[/ct\s*[- ]?16\b/,'ct16'],
     [/\beps\b|\baustrotherm\b|styropian\w*/,'eps15'],[/akrylit\w*|dekoral\w*/,'akrylit'],[/indeko\w*|caparol\w*/,'indeko'],
@@ -76,11 +100,13 @@ function parse(text) {
   if(sku && sku!==demoPaint.code) topic=product(sku).family;
   else if(/farb\w*|malow\w*|pomal\w*/.test(text)||near(text,['farba','farby','farbe'])) topic='paint';
   else if(system || /g[- ]?k\b|karton[- ]?gips|gipsowo|knauf\w*|zabudow\w*/.test(text)) topic='gk';
-  else if(/panel\w*|podlog\w*|parkiet/.test(text)||near(text,['panele','podloga'])) topic='floor';
+  else if(/\bpanel\w*|\bpodlog(?:a|e|i|ach|ami|om)?\b|\bparkiet\w*/.test(text)||near(text,['panele','podloga'])) topic='floor';
   else if(/dach\w*|blach\w*|kaleni\w*/.test(text)||near(text,['dachu','blacha'])) topic='roof';
   else if(/tynk\w*|elewac\w*|ociepl\w*|styrop\w*/.test(text)||near(text,['elewacja','tynk'])) topic='facade';
   const exterior=/\bna zewnatrz|\bna elewac\w*|\bdo elewac\w*|\bfasadow\w*|\bdo dachu/.test(text);
-  return { liters,area,weight,linear,pieces,packs,reserve,coats,degrees,depth,dim,color,room,heated,transport,sku,topic,system,exterior };
+  const floorPieces=reading(text,'panel(?:i|ow|e)?|des(?:ek|ki)');
+  const geometry={length:named(text,'dlugosc'), width:named(text,'szerokosc'), height:named(text,'wysokosc'), perimeter:named(text,'obwod')};
+  return { liters,area,weight,linear,pieces,packs,reserve,coats,degrees,depth,dim,color,room,heated,transport,sku,topic,system,exterior,insulation,ceiling,floorPieces,geometry };
 }
 
 const info = {
@@ -93,7 +119,7 @@ const info = {
 };
 const articles = { floor:'poradnik-podlogi.html', facade:'poradnik-elewacja.html', roof:'poradnik-dach.html', gk:'poradnik-gk.html', paint:'inspiracje.html#farby' };
 const groups = { floor:'podłoga', roof:'dach', facade:'elewacja', gk:'sucha zabudowa', paint:'farby' };
-const prompt = (state,text,suggestions=[])=>({state,text,suggestions,links:state.topic&&articles[state.topic]?[['Poradnik',articles[state.topic]]]:[]});
+const prompt = (state,text,suggestions=[],awaiting)=>({state:{...state,awaiting},text,suggestions,links:state.topic&&articles[state.topic]?[['Poradnik',articles[state.topic]]]:[]});
 
 function catalogRows(code,p) {
   const item=product(code);
@@ -153,9 +179,11 @@ function planReply(state,getPrice) {
       preset.liters=p.liters??p.packs*PAINTS[productCode].pack;
       preset.reserve=p.reserve??0;
     } else if (p.dim) {
-      if (!p.dim[2]) return prompt(state,'Do obliczenia powierzchni ścian podaj też wysokość pomieszczenia, np. 4 × 3 × 2,6 m.', ['4 × 3 × 2,6 m']);
+      if (!(p.dim[2]??p.height)) return prompt(state,'Podaj jeszcze wysokość pomieszczenia, np. 2,6 m.', ['Wysokość 2,6 m'],'height');
       preset.method='room';
-      [preset.length,preset.width,preset.height]=p.dim;
+      [preset.length,preset.width]=p.dim;
+      preset.height=p.dim[2]??p.height;
+      preset.ceiling=p.ceiling??'no';
       preset.openings=p.openings??0;
     } else {
       preset.method='area';
@@ -173,22 +201,49 @@ function planReply(state,getPrice) {
       if(label)detail+=` Wybrany kolor: ${label}.`;
       if(!state.paintShown)detail+=' Przykładowe kolory: biały, szary i beżowy. Dodatkowy kolor można zasymulować z dłuższym terminem.';
     }
-    const question=!room&&!color?'Do jakiego pomieszczenia i jaki kolor wybrać?':!color?'Jaki kolor wybrać?':'Chcesz zmienić ilość albo porównać odbiór i dostawę?';
+    const askCeiling=preset.method==='room'&&!p.ceiling;
+    const question=askCeiling?'Doliczyć również sufit?':!room&&!color?'Do jakiego pomieszczenia i jaki kolor wybrać?':!color?'Jaki kolor wybrać?':'Chcesz zmienić ilość albo porównać odbiór i dostawę?';
     const rows=calculate('paint',preset).rows;
-    return estimate(getPrice,{...state,paintShown:demo},rows,{values:preset,color:label},detail+assumptions,question,['A szary?','A 30 litrów?','Z dostawą?']);
+    return estimate(getPrice,{...state,paintShown:demo,awaiting:askCeiling?'ceiling':undefined},rows,{values:preset,color:label},detail+assumptions,question,['A szary?','A 30 litrów?','Z dostawą?']);
   }
   if(topic==='floor'){
-    const area=p.area ?? (p.dim?p.dim[0]*p.dim[1]:undefined);
-    if(area===undefined) return prompt(state,'Podaj powierzchnię podłogi w m² albo jej długość i szerokość. Czy w pomieszczeniu jest ogrzewanie podłogowe?', ['24 m², jest podłogówka','5 × 4 m, bez podłogówki']);
-    if(!p.heated) return prompt(state,`Powierzchnia ${decimal(area)} m². Czy jest ogrzewanie podłogowe? Od tego zależy dobór paneli i podkładu.`,['Z ogrzewaniem podłogowym','Bez podłogówki']);
-    preset.product=sku && ['vinyl','laminate','wood'].includes(sku)?sku:p.heated==='yes'?'vinyl':'laminate';
+    const area=p.dim?p.dim[0]*p.dim[1]:p.area;
+    const code=Object.hasOwn(FLOORS,sku)?sku:p.heated==='yes'?'vinyl':'laminate';
+    const model=FLOORS[code];
+    const { pieces, packs }=p;
+    const quantity=pieces??packs;
+    if(quantity!==undefined && (!Number.isInteger(quantity)||!range(quantity,1,10000))) throw new RangeError('Podaj całkowitą liczbę sztuk lub paczek od 1 do 10 000.');
+    const coverage=pieces!==undefined ? pieces*model.board[0]*model.board[1] : packs*model.pack;
+    const row=pieces!==undefined && model.piecesPerPack ? purchaseRow(code,pieces,model.piecesPerPack) :
+      packs!==undefined ? purchaseRow(code,packs) : null;
+    const productName=product(code).name;
+    const orderText=pieces!==undefined ? `${pieces} szt. daje około ${decimal(coverage)} m² przed docinkami${row?`; to co najmniej ${purchaseLabel(row.quantity,material(code).units)} (${row.quantity*model.piecesPerPack} szt.)`:''}.` :
+      packs!==undefined ? `${purchaseLabel(packs,material(code).units)} daje około ${decimal(coverage)} m² przed docinkami.`:'';
+    if(quantity!==undefined && area!==undefined && !p.floorChoice){
+      return prompt(state,`Zapisane: ${pieces!==undefined?`${pieces} szt.`:purchaseLabel(packs,material(code).units)} oraz ${decimal(area)} m² podłogi.${p.heated?` Ogrzewanie podłogowe: ${p.heated==='no'?'brak':'tak'}.`:''} Dla ${productName}: ${orderText} Liczyć podaną ilość czy komplet materiałów na całą podłogę?`,
+        [pieces!==undefined?`Policz tylko ${pieces} sztuk`:`Policz tylko ${packs} paczek`,'Kompletna podłoga'],'floorChoice');
+    }
+    const direct=quantity!==undefined && (p.floorChoice==='count' || packs!==undefined || (area===undefined && Boolean(sku)));
+    if(direct && p.floorChoice!=='project') {
+      if(!row)return prompt(state,`Dla ${productName} z wymiarów wynika około ${decimal(coverage)} m². Liczbę sztuk w paczce potwierdzi skład. Mogę wycenić podaną liczbę paczek albo komplet na metraż.`,['Kompletna podłoga']);
+      return estimate(getPrice,state,[row],null,`Przykład katalogowy: ${productName}. ${orderText}`,
+        'Jeśli chodzi o komplet materiałów, podaj powierzchnię i informację o ogrzewaniu podłogowym.');
+    }
+    if(area===undefined || !p.heated){
+      const recorded=quantity===undefined?'':`Zapisuję ${pieces!==undefined?`${pieces} sztuk`:purchaseLabel(packs,material(code).units)}. `;
+      const sizing=area===undefined?'Podaj powierzchnię w m² albo długość i szerokość. ':`Powierzchnia ${decimal(area)} m². `;
+      const heat=p.heated?'':'Czy jest ogrzewanie podłogowe?';
+      return prompt(state,recorded+sizing+heat,area===undefined?['5 × 4 m, bez podłogówki','24 m², jest podłogówka']:['Z ogrzewaniem podłogowym','Bez podłogówki'],p.heated?undefined:'heated');
+    }
+    preset.product=code;
     preset.heated=p.heated;
     preset.damp=room==='łazienka'?'yes':'no';
-    if(p.dim){preset.method='dimensions'; [preset.length,preset.width]=p.dim;}
-    else {preset.method='area';preset.area=area;preset.skirting=p.linear??0;}
+    preset.skirting=p.linear??0;
+    if(p.dim){preset.method='dimensions'; [preset.length,preset.width]=p.dim; preset.skirtingMode='manual';}
+    else {preset.method='area';preset.area=area;}
     const rows=calculate(topic,preset).rows;
     return estimate(getPrice,state,rows,{values:preset},`Podłoga na ${decimal(area)} m² i ${decimal(preset.reserve)}% zapasu. ${preset.heated==='yes'?'Sprawdź dopuszczenie do ogrzewania i łączny opór paneli z podkładem.':'Podkład jest uwzględniony w zestawieniu.'}`,
-      preset.method==='area'&&p.linear===undefined?'Jeśli chcesz doliczyć listwy, podaj ich długość w metrach bieżących.':'Możesz porównać laminat, winyl SPC i deskę warstwową.',
+      p.linear===undefined?'Jeśli chcesz doliczyć listwy, podaj ich długość w metrach bieżących.':'Możesz porównać laminat, winyl SPC i deskę warstwową.',
       ['A laminat?','12 mb listew','Z dostawą?']);
   }
   if(sku && sku!==demoPaint.code && ['ct83','ct85','ct16','ct74','perlfix','joint','grunt','wool75'].includes(sku)){
@@ -197,26 +252,32 @@ function planReply(state,getPrice) {
     if(p.area===undefined || ['ct83','ct85'].includes(sku)) return { ...prompt(state,`${material(sku).title} — ${material(sku).detail}. ${product(sku).details} Podaj ilość do zakupu albo zużycie do przeliczenia.`),links:[['Produkt w katalogu',`katalog.html#${sku}`]] };
   }
   if(topic==='facade'){
-    if(!p.dim) return prompt(state,`${p.area!==undefined?`Zapisana powierzchnia to ${decimal(p.area)} m². `:''}Do pełnego zestawienia podaj łączny obwód ścian i ich średnią wysokość. Dopisz grubość styropianu lub nazwę tynku, jeśli już je znasz.`,['Obwód 42 m, wysokość 5 m, EPS 15 cm','Tynk silikonowy na 120 m²']);
+    if(!p.dim) return prompt(state,`Do pełnego zestawienia podaj ${p.perimeter!==undefined?'średnią wysokość ścian':p.height!==undefined?'łączny obwód ścian':'obwód ścian i średnią wysokość'}.`,['Obwód 42 m, wysokość 5 m, EPS 15 cm','Tynk silikonowy na 120 m²'],p.perimeter!==undefined?'height':p.height!==undefined?'perimeter':undefined);
     [preset.perimeter,preset.height]=p.dim;
     preset.openings=p.openings??0;
     preset.corners=0;
     preset.returns=0;
     preset.eps=({10:'eps10',15:'eps15',20:'eps20'})[p.depth]??'eps15';
   } else if(topic==='roof'){
-    if(!p.dim || p.degrees===undefined) return prompt(state,'Podaj długość i szerokość budynku w metrach, nachylenie połaci oraz kształt dachu. Do samej blachy na wymiar możesz podać pole zamawianego arkusza w m².', ['Dach dwuspadowy 10 × 8 m, 30°','Blacha T18 na 60 m²']);
+    if(!p.dim || p.degrees===undefined) {
+      const size=!p.dim?(p.length!==undefined?'szerokość budynku':p.width!==undefined?'długość budynku':'długość i szerokość budynku'):null;
+      return prompt(state,'Podaj '+[size,p.degrees===undefined?'kąt nachylenia połaci':null].filter(Boolean).join(' oraz ')+'.',
+        ['Dach dwuspadowy 10 × 8 m, 30°','Blacha T18 na 60 m²'],p.dim?'degrees':p.length!==undefined?'width':p.width!==undefined?'length':undefined);
+    }
     [preset.length,preset.width]=p.dim;
     preset.angle=p.degrees;
     preset.shape=p.shape??'gable';
     preset.product=sku==='venecja'?'venecja':'t18';
   } else if(topic==='gk'){
-    if(!p.dim) return prompt(state,'Podaj długość i wysokość ściany, np. 5 × 2,6 m, oraz czy będzie to ścianka działowa, przedścianka lub okładzina na kleju.', ['Ścianka działowa 5 × 2,6 m','Suchy tynk 4 × 2,5 m']);
+    if(!p.dim) return prompt(state,`Podaj ${p.length!==undefined?'wysokość ściany':p.height!==undefined?'długość ściany':'długość i wysokość ściany, np. 5 × 2,6 m'}.`, ['Ścianka działowa 5 × 2,6 m','Suchy tynk 4 × 2,5 m'],p.length!==undefined?'height':p.height!==undefined?'length':undefined);
     [preset.length,preset.height]=p.dim;
     if(p.system) preset.system=p.system;
+    preset.insulation=p.insulation??'yes';
     if(preset.height>2.6)preset.board='a30';
   }
-  return estimate(getPrice,state,calculate(topic,preset).rows,{values:preset},`Zestawienie dla projektu: ${groups[topic]}. W planerze zobaczysz wymiary, założenia i pełną listę.`,
-    'Chcesz zmienić zapas albo skorzystać z planera?', ['Zapas 10%','Z dostawą?']);
+  const askInsulation=topic==='gk' && preset.system!=='glue' && !p.insulation;
+  return estimate(getPrice,{...state,awaiting:askInsulation?'insulation':undefined},calculate(topic,preset).rows,{values:preset},`Zestawienie dla projektu: ${groups[topic]}. W planerze zobaczysz wymiary, założenia i pełną listę.`,
+    askInsulation?'W przykładzie uwzględniłem wełnę. Czy ma zostać w zestawieniu?':'Chcesz zmienić zapas albo skorzystać z planera?', ['Zapas 10%','Z dostawą?']);
 }
 
 export function respond(previous,raw,prices={}) {
@@ -230,7 +291,7 @@ export function respond(previous,raw,prices={}) {
   else if(/promoc\w*|outlet|rabat\w*|wyprzedaz/.test(text)) informational='promos';
   else if(/kontakt\w*|numer telefonu|gdzie (?:was |sie )?znajd|dojazd|\badres\b/.test(text)) informational='contact';
   else if(/wycen\w*.*projekt|poprosze o wycene|zrobicie wycene|jak.*wycen/.test(text)) informational='quote';
-  if(informational) return {state:previous,...info[informational]};
+  if(informational) return {state:informational==='hds' && previous && q.transport ? {...previous,fulfillment:q.transport}:previous,...info[informational]};
 
   const topic=q.topic ?? previous?.topic;
   if (!topic) {
@@ -241,7 +302,7 @@ export function respond(previous,raw,prices={}) {
   }
   const continuing=previous?.topic===topic;
   const state={topic,p:{...(continuing?previous.p:{})},sku:continuing?previous.sku:undefined,color:continuing?previous.color:undefined,
-    room:continuing?previous.room:undefined,paintShown:continuing&&previous.paintShown,exterior:continuing&&previous.exterior,fulfillment:q.transport??previous?.fulfillment};
+    room:continuing?previous.room:undefined,paintShown:continuing&&previous.paintShown,exterior:continuing&&previous.exterior,fulfillment:q.transport??(continuing?previous.fulfillment:undefined)};
   if(q.sku && product(q.sku)?.family===topic){
     if(q.sku!==state.sku) state.paintShown=false;
     state.sku=q.sku;
@@ -250,23 +311,52 @@ export function respond(previous,raw,prices={}) {
   if(q.room) {state.room=q.room;if(!q.exterior)state.exterior=false;}
   if(q.exterior) state.exterior=true;
   const p=state.p;
-  for (const k of ['liters','area','weight','linear','pieces','packs','reserve','coats','degrees','depth','dim','heated','system']) {
-    if(q[k]!==undefined)p[k]=q[k];
+  const awaiting=continuing?previous.awaiting:undefined;
+  const yesNo=text.split(/[,;!?]|\s+\bi\s+/).map(shortAnswer).filter(Boolean).at(-1);
+  for (const k of ['liters','area','weight','linear','pieces','packs','reserve','coats','degrees','depth','heated','system','ceiling','insulation']) {
+    if(q[k]!==undefined && (k!=='linear' || topic!=='floor' || /\bmb\b|biezac|listw/.test(text)))p[k]=q[k];
   }
-  const namedSize=text.match(new RegExp(`(?:obwod|dlugosc)\\s*${numeric}\\s*m?[^0-9]{1,28}wysokosc\\s*${numeric}`));
-  if(namedSize && ['facade','gk'].includes(topic))p.dim=[+namedSize[1],+namedSize[2]];
+  if(yesNo && ['heated','ceiling','insulation'].includes(awaiting) && q[awaiting]===undefined)p[awaiting]=yesNo;
+  if(topic==='floor'){
+    if(q.floorPieces!==undefined)p.pieces=q.floorPieces;
+    if(q.packs!==undefined)delete p.pieces;
+    else if(q.pieces!==undefined || q.floorPieces!==undefined)delete p.packs;
+    if(/kompletn\w* podlog|cal\w* podlog|na cal\w* (?:pokoj|pomieszczen)|komplet (?:na|material)|zestaw na/.test(text))p.floorChoice='project';
+    if(/tylko|dokladnie|sam[ey] panel/.test(text) && (p.pieces!==undefined || p.packs!==undefined))p.floorChoice='count';
+  }
+  const suppliedDimensions=Object.values(q.geometry).some(value=>value!==undefined);
+  if(q.dim){
+    if(q.area===undefined)delete p.area;
+    p.dim=q.dim;
+  } else if(q.area!==undefined && ['floor','paint'].includes(topic)) delete p.dim;
+  const dimensionKeys=topic==='facade'?['perimeter','height']:topic==='gk'?['length','height']:['length','width'];
+  const bareLength=/^\s*\d+(?:\.\d+)?\s*(?:m)?[.!?]?\s*$/.test(text)?Number.parseFloat(text):undefined;
+  for(const [key,value] of Object.entries(q.geometry))if(value!==undefined)p[key]=value;
+  if(['length','width','height','perimeter','degrees'].includes(awaiting) && bareLength!==undefined)p[awaiting]=bareLength;
+  if(q.dim){
+    dimensionKeys.forEach((key,i)=>{p[key]=q.geometry[key]??q.dim[i];});
+    if(topic==='paint')p.height=q.dim[2]??q.geometry.height;
+  }
+  if((suppliedDimensions || (bareLength!==undefined && awaiting!=='degrees')) && dimensionKeys.every(key=>p[key]!==undefined)){
+    p.dim=dimensionKeys.map(key=>p[key]);
+    if(topic==='paint')p.dim.push(p.height);
+    if(!(topic==='paint' && awaiting==='height'))delete p.area;
+  }
   const openings=text.match(new RegExp(`(?:okien|otworow|okna|otwory)\\s*${numeric}\\s*m2`));
-  if(openings)p.openings=+openings[1];
+  if(openings){p.openings=+openings[1];if(continuing && q.area===p.openings && previous.p.dim)p.dim=previous.p.dim;}
   if(q.liters!==undefined)delete p.packs;
   if(q.packs!==undefined)delete p.liters;
-  if(q.area!==undefined&&!q.dim){delete p.dim;if(topic==='paint'){delete p.liters;delete p.packs;}}
-  if(topic==='paint' && q.dim){delete p.liters;delete p.packs;}
+  if(topic==='paint' && q.liters===undefined && q.packs===undefined && (q.area!==undefined || q.dim || suppliedDimensions)){
+    delete p.liters;
+    delete p.packs;
+  }
   if(/jednospadow/.test(text))p.shape='single';
   if(/dwuspadow/.test(text))p.shape='gable';
   if(/czterospadow|kopertow/.test(text))p.shape='hip';
 
-  const useful=q.topic || Object.values(q).some(value=>value!==undefined && value!==false) || namedSize || /cena|ile koszt|jakie opak|porownaj|zapas/.test(text);
-  if(!useful) return prompt(state,'Możesz zmienić materiał, ilość lub sposób odbioru. Podaj na przykład „a 30 litrów?” albo „z dostawą?”.');
+  const useful=q.topic || Object.entries(q).some(([key,value])=>key!=='geometry' && value!==undefined && value!==false) ||
+    suppliedDimensions || bareLength!==undefined || (yesNo && awaiting) || p.floorChoice!==previous?.p?.floorChoice || /cena|ile koszt|jakie opak|porownaj|zapas/.test(text);
+  if(!useful) return prompt(state,'Możesz odpowiedzieć na poprzednie pytanie albo zmienić materiał, ilość czy sposób odbioru.',[],awaiting);
   try{
     if(state.sku==='t18' && q.area!==undefined && !p.dim) {
       const rows=catalogRows(state.sku,p);
@@ -277,7 +367,7 @@ export function respond(previous,raw,prices={}) {
       if(rows.length) return estimate(getPrice,state,rows,null,product('grunt').details);
       return {...prompt(state,'Gruntolit-W 301 jest gruntem wodnym w kanistrze 5 l. Podaj litry albo liczbę kanistrów.'),links:[['Grunt w katalogu','katalog.html#grunt']]};
     }
-    if (['floor','roof'].includes(topic) && state.sku && p.packs!==undefined) {
+    if (topic==='roof' && state.sku && p.packs!==undefined) {
       return estimate(getPrice,state,catalogRows(state.sku,p),null,'Policzyłem podaną liczbę pełnych jednostek zakupowych.');
     }
     return planReply(state,getPrice);

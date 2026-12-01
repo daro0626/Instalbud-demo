@@ -97,3 +97,78 @@ test('Koszyk używa tej samej ceny, dodatki wymagają wyboru, dane osobowe są o
     assert.equal(blocked.state,reply.state);
   }
 });
+
+test('Scenariusz 40 paneli zachowuje ilość, powierzchnię i odpowiedź o ogrzewaniu', ()=>{
+  const inquiry=respond(null,'Chciałbym kupić 40 paneli podłogowych.');
+  assert.equal(inquiry.state.p.pieces,40);
+  assert.equal(inquiry.state.awaiting,'heated');
+  const measurements=respond(inquiry.state,'Nie ma. Powierzchnia to 5×4');
+  assert.equal(measurements.state.p.heated,'no');
+  assert.match(measurements.text,/40 szt\. oraz 20 m².*9,87 m².*5 paczek \(45 szt\.\)/);
+  assert.doesNotMatch(measurements.text,/Czy jest ogrzewanie/);
+  const reminder=respond(measurements.state,'Napisałem że nie ma ogrzewania');
+  assert.equal(reminder.state.awaiting,'floorChoice');
+  const pieces=respond(reminder.state,'Tylko 40 sztuk');
+  assert.equal(pieces.quote.rows[0].quantity,5);
+  assert.equal(pieces.quote.rows[0].requirement,40);
+  assert.equal(pieces.quote.rows.length,1);
+  const project=respond(reminder.state,'Kompletna podłoga');
+  assert.equal(project.quote.rows[0].quantity,10);
+  assert(project.quote.rows.some(row=>row.code==='underLam'));
+  assert(!project.quote.rows.some(row=>row.code==='skirt'));
+  const correction=respond(project.state,'Jednak mam ogrzewanie');
+  assert.equal(correction.quote.rows[0].code,'vinyl');
+  assert(correction.quote.rows.some(row=>row.code==='underSpc'));
+  const listwy=respond(correction.state,'Dolicz 12 mb listew');
+  const preset=listwy.links.find(item=>item[2])[2].values;
+  assert.equal(preset.skirting,12);
+  assert.deepEqual(calculate('floor',preset).rows.map(row=>row.quantity),listwy.quote.rows.map(row=>row.quantity));
+});
+
+test('Sztuki, paczki i powierzchnia są osobnymi jednostkami', ()=>{
+  const packs=respond(null,'Potrzebuję 40 paczek paneli Arbiton');
+  assert.equal(packs.quote.rows[0].quantity,40);
+  assert.match(packs.text,/83,04 m²/);
+  const pieces=respond(null,'Potrzebuję 40 szt. paneli Arbiton');
+  assert.equal(pieces.quote.rows[0].quantity,7);
+  const floor=respond(null,'Panele na 40 m²');
+  const update=respond(floor.state,'Mam, jednak 5,5 na 4');
+  assert.equal(update.state.p.heated,'yes');
+  assert.match(update.text,/22 m²/);
+  const no=respond(floor.state,'5x4 i bez');
+  assert.equal(no.state.p.heated,'no');
+  assert.match(no.text,/20 m²/);
+});
+
+test('Doprecyzowanie i korekty działają w różnych kategoriach', ()=>{
+  const paint=respond(null,'Farba Ceresyt na 4x3x2,6 m');
+  assert.equal(paint.state.awaiting,'ceiling');
+  const add=respond(paint.state,'Tak, i szary');
+  assert.equal(add.links.find(item=>item[2])[2].values.ceiling,'yes');
+  assert.match(add.text,/Wybrany kolor: szary/);
+
+  const facade=respond(null,'Elewacja, obwód 42 m');
+  assert.equal(facade.state.awaiting,'height');
+  const e=respond(facade.state,'5 m');
+  assert.equal(e.links.find(item=>item[2])[2].values.perimeter,42);
+  assert.equal(respond(e.state,'Jednak wysokość 4,5 m').links.find(item=>item[2])[2].values.height,4.5);
+
+  const roof=respond(null,'Dach dwuspadowy 10 na 8');
+  assert.equal(roof.state.awaiting,'degrees');
+  assert.equal(respond(roof.state,'32').links.find(item=>item[2])[2].values.angle,32);
+  const room=respond(null,'Ścianka G-K 5 na 2,6');
+  assert.equal(room.state.awaiting,'insulation');
+  const no=respond(room.state,'Nie ma, długość 6 m');
+  assert.equal(no.links.find(item=>item[2])[2].values.insulation,'no');
+  assert.equal(no.links.find(item=>item[2])[2].values.length,6);
+  assert(!no.quote.rows.some(row=>row.code==='wool75'));
+
+  const shipping=respond(e.state,'z dostawą HDS');
+  assert.equal(shipping.state.p.perimeter,42);
+  assert.equal(shipping.state.fulfillment,'delivery');
+  const changed=respond(shipping.state,'jednak odbiór');
+  assert.equal(changed.quote.fulfillment,'pickup');
+  const newTopic=respond(changed.state,'Farba Ceresit 20 l');
+  assert.equal(newTopic.state.fulfillment,undefined);
+  assert.equal(newTopic.quote.rows[0].quantity,2);
+});

@@ -1,16 +1,17 @@
-import { examples, respond, containsPersonalData, basketSummary, basketRecap } from './advisor-engine.mjs?v=2.3';
-import { pln } from './planner-engine.mjs?v=2.3';
-import { demoProducts, demoColors } from './demo-stock.mjs?v=2.3';
-import { material, purchaseLabel, priceUnit, needLabel } from './material-labels.mjs?v=2.3';
+import { examples, respond, containsPersonalData, basketSummary, basketRecap } from './advisor-engine.mjs?v=2.4';
+import { pln } from './planner-engine.mjs?v=2.4';
+import { demoProducts, demoColors } from './demo-stock.mjs?v=2.4';
+import { material, purchaseLabel, priceUnit, needLabel } from './material-labels.mjs?v=2.4';
 
-const variant=document.body.className.match(/\bv-([a-e])\b/)?.[1];
-const header=document.querySelector('.hd-act');
-if (variant && header && typeof HTMLDialogElement!=='undefined') mount();
+const variant=document.body.className.match(/\bv-([a-e])\b/)?.[1]??'a';
+const header=document.querySelector('.hd-act,[data-advisor-header]');
+if (header && typeof HTMLDialogElement!=='undefined') mount();
 
 function mount(){
   const pages=new URL(`../../${variant}/`,import.meta.url);
   const fragment=document.createElement('template');
   fragment.innerHTML=`
+    <button class="advisor-about-link" type="button" aria-haspopup="dialog" aria-controls="ib-advisor-about">O asystencie</button>
     <button class="advisor-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor" aria-label="Otwórz Doradcę INSTALBUD">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h9m-9 3.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span>Doradca INSTALBUD</span>
@@ -18,7 +19,8 @@ function mount(){
     <dialog class="advisor-dialog advisor-chat" id="ib-advisor" aria-labelledby="ib-advisor-title" aria-describedby="ib-advisor-mode">
       <header class="advisor-head">
         <div><h2 id="ib-advisor-title">Doradca INSTALBUD</h2><p id="ib-advisor-mode">Tryb demonstracyjny • symulowane ceny, dostępność i terminy</p></div>
-        <div class="advisor-actions"><button type="button" data-advisor-reset>Nowa rozmowa</button><button type="button" data-advisor-min aria-label="Zminimalizuj rozmowę" title="Zminimalizuj">−</button></div>
+        <button type="button" class="advisor-close" data-advisor-close aria-label="Zamknij doradcę" title="Zamknij doradcę">×</button>
+        <div class="advisor-tools"><button type="button" data-advisor-about aria-haspopup="dialog" aria-controls="ib-advisor-about">O asystencie</button><button type="button" data-advisor-reset>Nowa rozmowa</button></div>
       </header>
       <div class="advisor-transcript" role="log" aria-label="Rozmowa" aria-relevant="additions text" tabindex="0"></div>
       <div class="advisor-compose">
@@ -29,6 +31,17 @@ function mount(){
         </form>
         <p>Wpisuj tylko informacje o materiale i wymiarach.</p>
       </div>
+    </dialog>
+    <dialog class="advisor-dialog advisor-about" id="ib-advisor-about" aria-labelledby="ib-about-title">
+      <header class="advisor-head">
+        <h2 id="ib-about-title">O asystencie</h2>
+        <button type="button" class="advisor-close" data-about-close aria-label="Zamknij informacje o asystencie">×</button>
+      </header>
+      <div class="advisor-about-copy">
+        <p>Doradca INSTALBUD pomaga oszacować ilości materiałów, przeliczyć pełne opakowania i porównać ceny z katalogu. Z rozmowy możesz przejść do planera, zapisać kosztorys PDF albo sprawdzić listę w koszyku.</p>
+        <p>To lokalna symulacja regułowa, bez modelu AI. Dostępność i terminy odbioru lub dostawy pochodzą z przykładowego magazynu. Koszyk służy do sprawdzenia i skopiowania listy, bez składania zamówień ani płatności.</p>
+      </div>
+      <footer><button type="button" class="advisor-primary" data-about-chat>Przejdź do rozmowy</button></footer>
     </dialog>
     <dialog class="advisor-dialog advisor-basket" aria-labelledby="ib-basket-title" aria-describedby="ib-basket-mode">
       <header class="advisor-head">
@@ -52,19 +65,18 @@ function mount(){
         <p class="advisor-copy-status" role="status"></p>
       </footer>
     </dialog>`;
-  const [launcher,chat,basket]=fragment.content.children;
-  const compact=matchMedia('(max-width:900px)');
-  const placeLauncher=()=>compact.matches?header.prepend(launcher):header.closest('header').after(launcher);
-  placeLauncher();
-  compact.addEventListener('change',placeLauncher);
-  document.body.append(chat,basket);
+  const [aboutLink,launcher,chat,about,basket]=fragment.content.children;
+  header.append(aboutLink);
+  document.body.append(launcher,chat,about,basket);
 
   const log=chat.querySelector('.advisor-transcript');
   const suggestions=chat.querySelector('.advisor-suggestions');
   const form=chat.querySelector('form');
   const input=form.elements[0];
   const send=form.querySelector('button');
-  const minimize=chat.querySelector('[data-advisor-min]');
+  const closeChat=chat.querySelector('[data-advisor-close]');
+  const closeAbout=about.querySelector('[data-about-close]');
+  const talk=about.querySelector('[data-about-chat]');
   const method=basket.querySelector('.advisor-method');
   const itemList=basket.querySelector('.advisor-items');
   const extraList=basket.querySelector('.advisor-extra-rows');
@@ -75,19 +87,91 @@ function mount(){
   const viewport=window.visualViewport;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const savedCarts=new WeakMap();
-  let state, pending, cart, cartTrigger;
+  let state, pending, cart, cartTrigger, aboutOpener, layoutFrame, repositionUntil=0;
+  const dock=document.querySelector('.vsw');
+  const closers=new WeakMap();
 
+  function placeLauncher(){
+    layoutFrame=0;
+    const w=innerWidth, h=innerHeight, box=dock?.getBoundingClientRect();
+    const width=launcher.offsetWidth, height=launcher.offsetHeight;
+    if(!width || !height)return;
+    const edge=Math.max(12,Math.min(w*.03,48),Math.round(launcher.getBoundingClientRect().width-width));
+    const right=w-edge-width;
+    const safeGap=h-(viewport?.height??h)-(viewport?.offsetTop??0);
+    const usesStack=box && box.right>right && box.top<h-safeGap;
+    const stacked=box && usesStack ? h-box.top+7 : 0;
+    const bottom=Math.max(safeGap+12,stacked);
+    let lift=bottom, left=false;
+    {
+      // Keep the floating control clear of the selector and visible purchase/form controls.
+      const userControls=[...document.querySelectorAll('main .btn, main button, main input, main select, main textarea')]
+        .map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height && r.bottom>h-bottom-height-205 && r.top<h);
+      const isBlocked=(x,b)=>userControls.find(r=>r.left<x+width+4 && r.right>x-4 && r.bottom>h-b-height-4 && r.top<h-b+4);
+      while(lift<bottom+190){
+        const obstruction=isBlocked(right,lift);
+        if(!obstruction)break;
+        const leftFits=!isBlocked(edge,lift) && (!box || box.left>=edge+width || h-lift<=box.top);
+        if(leftFits){left=true;break;}
+        lift=h-obstruction.top+5;
+      }
+    }
+    launcher.style.setProperty('--advisor-lift',lift+'px');
+    launcher.toggleAttribute('data-advisor-left',left);
+    document.documentElement.classList.toggle('advisor-stack',Boolean(usesStack));
+    if(performance.now()<repositionUntil)queueLayout();
+  }
+  function queueLayout(){
+    if(!layoutFrame)layoutFrame=requestAnimationFrame(placeLauncher);
+  }
   function viewportSize(){
     const height=viewport?.height??innerHeight;
-    for(const dialog of [chat,basket]){
+    const keepNewest=chat.open && (document.activeElement===input || log.scrollHeight-log.scrollTop-log.clientHeight<30);
+    for(const dialog of [chat,about,basket]){
       dialog.style.setProperty('--advisor-vh',height+'px');
       dialog.style.setProperty('--advisor-offset',(viewport?.offsetTop??0)+'px');
     }
+    if(keepNewest)requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight;});
+    queueLayout();
   }
   viewport?.addEventListener('resize',viewportSize,{passive:true});
   viewport?.addEventListener('scroll',viewportSize,{passive:true});
   window.addEventListener('resize',viewportSize,{passive:true});
+  window.addEventListener('scroll',queueLayout,{passive:true});
+  window.addEventListener('load',queueLayout,{once:true});
+  document.addEventListener('transitionrun', event=>{
+    if(event.propertyName==='transform' && event.target.matches?.('main .rv') &&
+      event.target.querySelector('button,input,textarea,select,.btn')){
+      repositionUntil=performance.now()+1200;
+      queueLayout();
+    }
+  });
+  const targets=new ResizeObserver(queueLayout);
+  targets.observe(launcher);
+  if(dock)targets.observe(dock);
+  document.addEventListener('input',queueLayout,{passive:true});
   viewportSize();
+
+  function dismiss(dialog,after){
+    if(!dialog.open || closers.has(dialog))return;
+    if(reduce.matches){dialog.close();after?.();return;}
+    dialog.dataset.closing='';
+    function finish(){
+      dialog.removeEventListener('animationend',onEnd);
+      clearTimeout(closers.get(dialog));
+      closers.delete(dialog);
+      delete dialog.dataset.closing;
+      dialog.close();
+      after?.();
+    }
+    function onEnd(event){if(event.target===dialog && event.animationName==='advisor-exit')finish();}
+    closers.set(dialog,setTimeout(finish,230));
+    dialog.addEventListener('animationend',onEnd);
+  }
+  for(const dialog of [chat,about]){
+    dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss(dialog);});
+    dialog.addEventListener('click',event=>{if(event.target===dialog)dismiss(dialog);});
+  }
 
   const control=(label,action)=>{
     const button=document.createElement('button');
@@ -189,18 +273,37 @@ function mount(){
     },reduce.matches?0:340);
   }
 
-  launcher.addEventListener('click',()=>{
-    const burger=document.querySelector('[data-burger][aria-expanded=true]');
-    if(burger) burger.click();
+  function closeMenu(){
+    document.querySelector('[data-burger][aria-expanded=true]')?.click();
+  }
+  function openChat(){
+    if(chat.open)return;
+    closeMenu();
     viewportSize();
     chat.showModal();
     log.scrollTop=log.scrollHeight;
-    // The phone keyboard opens only when the user reaches the input.
-    focusAfter(chat,minimize);
-  });
+    focusAfter(chat,closeChat);
+  }
+  function openAbout(opener){
+    if(about.open)return;
+    closeMenu();
+    aboutOpener=opener;
+    talk.textContent=chat.open?'Wróć do rozmowy':'Przejdź do rozmowy';
+    viewportSize();
+    about.showModal();
+    focusAfter(about,closeAbout);
+  }
+  launcher.addEventListener('click',openChat);
   chat.addEventListener('close',()=>launcher.focus({preventScroll:true}));
-  chat.addEventListener('click',event=>{if(event.target===chat)chat.close();});
-  minimize.addEventListener('click',()=>chat.close());
+  closeChat.addEventListener('click',()=>dismiss(chat));
+  aboutLink.addEventListener('click',()=>openAbout(aboutLink));
+  const insideAbout=chat.querySelector('[data-advisor-about]');
+  insideAbout.addEventListener('click',()=>openAbout(insideAbout));
+  about.addEventListener('close',()=>{
+    if(!chat.open || aboutOpener===insideAbout)aboutOpener?.focus({preventScroll:true});
+  });
+  closeAbout.addEventListener('click',()=>dismiss(about));
+  talk.addEventListener('click',()=>dismiss(about,openChat));
   chat.querySelector('[data-advisor-reset]').addEventListener('click',()=>{
     newConversation();
     chat.querySelector('[data-advisor-reset]').focus({preventScroll:true});

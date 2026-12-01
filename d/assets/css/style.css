@@ -303,8 +303,9 @@ body.dd-open::after,body.menu-open::after{opacity:1;pointer-events:auto}
   .nav-a::after,.nav-b::after { left:calc(50% - 1em); right:calc(50% - 1em); bottom:4px }
   .nav-l>li> :is(.nav-a,.nav-b) { opacity:0; transform:translateY(-3px); transition:opacity .22s ease, transform .22s ease }
   .nav.open:not(.submenu-open) .nav-l>li> :is(.nav-a,.nav-b) {
-    opacity:1; transform:none; transition-duration:.36s; transition-delay:calc(var(--nav-i,0) * 104ms)
+    opacity:1; transform:none; transition-duration:.36s; transition-delay:calc(var(--nav-i,0) * 104ms + var(--submenu-delay,0ms))
   }
+  .nav.submenu-return { --submenu-delay:210ms }
   .nav.open:not(.submenu-open) .nav-l>li> :is(.nav-a,.nav-b):focus-visible {
     opacity:1; transform:none; transition:none
   }
@@ -312,9 +313,11 @@ body.dd-open::after,body.menu-open::after{opacity:1;pointer-events:auto}
   .nav-back {
     position:absolute; z-index:6; top:4px; left:max(48px,16vw); right:max(16px,4vw); width:auto;
     padding-inline:8px; border:0; background:none; cursor:pointer; font:inherit;
-    display:none; color:var(--menu-accent,#FFD49A); text-decoration:underline; text-underline-offset:.24em;
+    display:block; opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity .2s ease, visibility 0s .2s;
+    color:var(--menu-accent,#FFD49A); text-decoration:underline; text-underline-offset:.24em;
   }
-  .nav.submenu-open .nav-back { display:block }
+  .nav.submenu-open .nav-back { opacity:1; visibility:visible; pointer-events:auto; transition-delay:0s }
   .mm-text {
     position:absolute; top:52px; bottom:0; left:max(44px,15vw); right:max(12px,3vw);
     width:auto; max-width:none; max-height:none; transform:none;

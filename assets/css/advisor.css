@@ -1,11 +1,25 @@
+/* Shared floating controls, themed by each of the five variants. */
 .advisor-launch {
-  position:fixed; z-index:81; bottom:calc(16px + env(safe-area-inset-bottom,0px)); right:clamp(18px,3vw,48px);
-  display:inline-flex; align-items:center; gap:9px; min-height:46px; padding:0 15px;
-  color:var(--ink); background:var(--paper,var(--bg)); border:1px solid var(--line2); border-radius:24px;
-  box-shadow:0 6px 24px #14172020; font:600 .85rem/1.12 var(--font-b); cursor:pointer; touch-action:manipulation;
+  position:fixed; z-index:89;
+  bottom:max(var(--advisor-lift,12px),calc(12px + env(safe-area-inset-bottom,0px)));
+  right:max(12px,env(safe-area-inset-right,0px),min(3vw,48px));
+  display:inline-flex; align-items:center; gap:9px; min-height:46px; padding:0 14px;
+  color:var(--ink); background:var(--paper,var(--bg)); border:1px solid var(--accent-text,var(--line2)); border-radius:24px;
+  box-shadow:0 7px 26px #14172042; font:650 .83rem/1.12 var(--font-b); cursor:pointer; touch-action:manipulation;
+  white-space:nowrap; animation:advisor-enter .38s ease-out both;
 }
-.advisor-launch svg { flex:none; color:var(--accent-text,var(--ink)) }
-.advisor-launch:hover { border-color:currentColor }
+.advisor-launch[data-advisor-left] { right:auto; left:max(12px,env(safe-area-inset-left,0px),min(3vw,48px)) }
+.advisor-launch svg { flex:none; color:var(--accent-text,var(--ink)); animation:advisor-invite 14s 4s ease-in-out infinite }
+.advisor-launch:hover { box-shadow:0 7px 26px #14172062 }
+@keyframes advisor-invite { 0%,6%,100%{scale:1} 3%{scale:1.15} }
+body.menu-open .advisor-launch { visibility:hidden }
+.advisor-about-link {
+  min-height:44px; padding:3px 4px; background:none; border:0; color:var(--nav-ink,var(--ink));
+  font:580 .76rem/1.15 var(--font-b); text-decoration:underline; text-underline-offset:.2em;
+  cursor:pointer; white-space:nowrap;
+}
+html.advisor-stack { scroll-padding-bottom:116px }
+html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bottom,0px)) }
 .advisor-dialog {
   box-sizing:border-box; position:fixed; inset:auto; margin:0; padding:0; overflow:hidden;
   color:var(--ink); background:var(--paper,var(--bg)); border:1px solid var(--line2);
@@ -14,24 +28,33 @@
   box-shadow:0 20px 85px #05091065; overscroll-behavior:contain;
 }
 .advisor-dialog[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; animation:advisor-enter .26s ease both }
-.advisor-dialog::backdrop { background:#09101c58; animation:advisor-veil .24s ease both }
+.advisor-dialog::backdrop { background:#09101c70; animation:advisor-veil .24s ease both }
+.advisor-dialog[data-closing] { animation:advisor-exit .2s ease both; pointer-events:none }
+.advisor-dialog[data-closing]::backdrop { animation:advisor-veil .2s ease reverse both }
+@keyframes advisor-exit { from{opacity:1;translate:0 0} to{opacity:0;translate:0 5px} }
+
 @keyframes advisor-enter { from{opacity:0;translate:0 5px} to{opacity:1;translate:0 0} }
 @keyframes advisor-veil { from{opacity:0} to{opacity:1} }
 .advisor-chat {
   right:clamp(18px,3vw,48px); bottom:calc(78px + env(safe-area-inset-bottom,0px));
   height:min(660px,calc(var(--advisor-vh,100dvh) - 108px));
 }
-.advisor-basket {
+.advisor-basket,.advisor-about {
   top:calc(var(--advisor-offset,0px) + var(--advisor-vh,100dvh)/2); left:50%; transform:translate(-50%,-50%);
   width:min(640px,calc(100vw - 36px)); max-height:calc(var(--advisor-vh,100dvh) - 30px);
 }
+.advisor-about { width:min(514px,calc(100vw - 32px)); }
+.advisor-about-copy { min-height:0; overflow:auto; padding:6px 18px; }
+.advisor-about footer { padding:8px 17px 15px; }
 .advisor-head {
   display:flex; align-items:start; justify-content:space-between; gap:12px;
   padding:15px 17px 13px; border-bottom:1px solid var(--line);
 }
 .advisor-head h2 { margin:0 0 4px; font:650 clamp(1.13rem,2.7vw,1.52rem)/1.1 var(--font-d,var(--font-b)); letter-spacing:-.02em }
 .advisor-head p { font-size:.75rem; line-height:1.28; margin:0; color:var(--ink2) }
-.advisor-actions { display:flex; align-items:start; white-space:nowrap; gap:4px }
+.advisor-chat .advisor-head { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:4px 10px; }
+.advisor-tools { grid-column:1/-1; display:flex; gap:8px; margin-block:-2px -5px; }
+.advisor-dialog .advisor-tools button { text-decoration:underline; text-underline-offset:.18em; font-weight:550; }
 .advisor-dialog button,.advisor-dialog input,.advisor-dialog textarea { font:inherit }
 .advisor-dialog button {
   min-height:44px; padding:5px 9px; border:1px solid transparent; border-radius:8px;
@@ -39,7 +62,7 @@
 }
 .advisor-dialog button:hover { border-color:var(--line2) }
 .advisor-dialog button:disabled { opacity:.62; cursor:default }
-.advisor-actions button[data-advisor-min] { min-width:44px; padding:0; font-size:1.25rem }
+.advisor-dialog .advisor-close { min-width:44px; height:44px; padding:0; font-size:1.7rem; font-weight:400; line-height:1; border-color:var(--line); }
 .advisor-transcript,.advisor-basket-content { min-height:0; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch }
 .advisor-transcript { display:flex; flex-direction:column; gap:10px; padding:14px 16px 16px; }
 .advisor-message {
@@ -51,12 +74,12 @@
 .advisor-thinking { font-size:.82rem; color:var(--ink2); border:0 }
 .advisor-thinking p::after { content:""; display:inline-block; margin-inline-start:.6em; width:.5em; height:.5em; background:var(--accent-text); border-radius:50%; animation:advisor-signal 1s ease-in-out infinite alternate }
 @keyframes advisor-signal { from{opacity:.25} to{opacity:1} }
-.advisor-quote { margin:12px 0 5px; padding:0; list-style:none; }
+.advisor-quote { display:block; margin:12px 0 5px; padding:0; list-style:none; }
 .advisor-quote li { padding:7px 0 5px; border-top:1px solid var(--line); font-size:.82rem }
 .advisor-quote li>* { display:block }
 .advisor-quote small { color:var(--ink2) }
 .advisor-links { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:8px }
-.advisor-links a { display:inline-flex; align-items:center; min-height:44px; font-size:.83rem; text-decoration:underline; text-underline-offset:.18em }
+.advisor-links a { display:inline-flex; align-items:center; padding:0; height:auto; border:0; border-radius:0; min-height:44px; font-size:.83rem; text-decoration:underline; text-underline-offset:.18em }
 .advisor-dialog .advisor-primary,.advisor-input button,.advisor-basket-footer>button {
   background:var(--accent); color:var(--accent-ink,#fff); padding-inline:12px;
 }
@@ -95,16 +118,12 @@
 .advisor-terms { padding-block:2px 8px }
 .advisor-dialog .advisor-copy-fallback { min-height:100px }
 .advisor-dialog [hidden] { display:none }
-@media(max-width:900px){
-  .advisor-launch { position:static; min-width:44px; justify-content:center; padding:0; border-radius:13px; box-shadow:none; background:transparent }
-  .advisor-launch span { display:none }
-}
 @media(max-width:639px){
-  .advisor-launch { color:var(--nav-ink,var(--ink)); }
+  .advisor-launch { font-size:.82rem; padding-inline:12px; }
   .advisor-dialog { border-radius:14px; }
   .advisor-dialog[open] { position:fixed; width:auto; left:max(8px,env(safe-area-inset-left,0px)); right:max(8px,env(safe-area-inset-right,0px)); }
   .advisor-chat[open] { top:calc(var(--advisor-offset,0px) + max(8px,env(safe-area-inset-top,0px))); bottom:auto; height:calc(var(--advisor-vh,100dvh) - max(16px,env(safe-area-inset-bottom,0px) + 10px)); }
-  .advisor-basket[open] { transform:translateY(-50%); }
+  .advisor-basket[open],.advisor-about[open] { transform:translateY(-50%); }
   .advisor-head,.advisor-basket-content,.advisor-basket-footer { padding-inline:11px }
   .advisor-head { gap:3px; padding-block:9px; }
   .advisor-dialog button[data-advisor-reset] { font-size:.73rem; padding-inline:4px; }
@@ -118,4 +137,8 @@
 @media(max-height:490px) {
   .advisor-chat { bottom:auto; top:calc(var(--advisor-offset,0px) + 8px); height:calc(var(--advisor-vh,100dvh) - 16px) }
   .advisor-compose>p { display:none }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .advisor-launch,.advisor-launch svg,.advisor-dialog,.advisor-dialog::backdrop,.advisor-message,.advisor-thinking p::after { animation:none!important }
 }

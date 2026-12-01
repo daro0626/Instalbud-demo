@@ -22,7 +22,7 @@
   back.textContent = 'Wróć do menu głównego';
   nav.prepend(back);
   $$('.nav-l > li', nav).forEach((item,index)=>item.style.setProperty('--nav-i',index));
-  let pinned;
+  let pinned, returnTimer;
   const alignTextMenu = li => {
     const button = $('[data-dd]', li);
     const menu = $('[data-text-menu]', li);
@@ -48,7 +48,13 @@
     if (open && !mobile.matches) alignTextMenu(li);
     if (open && mobile.matches && menu) menu.scrollTop = 0;
     const anyOpen = lis.some(item => item.classList.contains('open'));
+    const wasSubmenu=nav.classList.contains('submenu-open');
     nav.classList.toggle('submenu-open', anyOpen && mobile.matches);
+    if(wasSubmenu && !anyOpen && nav.classList.contains('open') && !reduce.matches){
+      clearTimeout(returnTimer);
+      nav.classList.add('submenu-return');
+      returnTimer=setTimeout(()=>nav.classList.remove('submenu-return'),240);
+    }
     hd.classList.toggle('dd-on', anyOpen);
     document.body.classList.toggle('dd-open', anyOpen && !mobile.matches);
   };
@@ -130,7 +136,7 @@
   burger.addEventListener('click', event => {
     const open = burger.getAttribute('aria-expanded') !== 'true';
     setMenu(open);
-    if (open && event.detail === 0) $('button', nav).focus();
+    if (open && event.detail === 0) $('.nav-l button', nav)?.focus();
   });
   nav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
   document.addEventListener('click', e => {
@@ -160,7 +166,7 @@
   if (io) $$('.sec-h,.cat,.step,.trust>*,.end,.svc,.ins,.firma>*,.kontakt>*,.two>*,.tool-l li,.pts li,.ticks li,.eu-page,.note').forEach(el => { el.classList.add('rv'); io.observe(el); });
 
   /* ---------- płynne odsłanianie załadowanych zdjęć ---------- */
-  if (!reduce.matches && 'IntersectionObserver' in window) {
+  if ('IntersectionObserver' in window) {
     const visible = new WeakSet();
     const reveal = img => {
       if (!visible.has(img) || !img.complete || !img.naturalWidth) return;

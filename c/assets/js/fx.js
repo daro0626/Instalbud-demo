@@ -6,18 +6,28 @@
   /* gwiazdy */
   const cv = document.querySelector('[data-stars]');
   if (cv) {
-    const ctx = cv.getContext('2d'); let W, H, S = [], raf = 0, px = 0, py = 0;
+    const ctx = cv.getContext('2d'); let W, H, S = [], raf = 0, px = 0, py = 0, visible = false;
     const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 1.5); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); S = Array.from({ length: Math.round(W * H / 5200) }, () => ({ x: Math.random() * W, y: Math.random() * H * .75, r: Math.random() * 1.3 + .2, p: Math.random() * 6.28, s: .4 + Math.random() * 1.4, z: Math.random() })); draw(0); };
     const draw = t => { ctx.clearRect(0, 0, W, H); for (const s of S) { const a = .35 + .65 * Math.abs(Math.sin(s.p + t * .001 * s.s)); ctx.globalAlpha = a; ctx.fillStyle = s.z > .85 ? '#FFE3A8' : '#DCE6FF'; ctx.beginPath(); ctx.arc(s.x + px * s.z * 14, s.y + py * s.z * 10, s.r, 0, 6.29); ctx.fill(); } ctx.globalAlpha = 1; };
     const loop = t => { draw(t); raf = requestAnimationFrame(loop); };
     new ResizeObserver(size).observe(cv);
-    new IntersectionObserver(([e]) => { if (e.isIntersecting && !reduce.matches) { if (!raf) raf = requestAnimationFrame(loop); } else { cancelAnimationFrame(raf); raf = 0; } }).observe(cv);
-    addEventListener('pointermove', e => { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; }, { passive: true });
+    const syncStars=()=>{
+      if(visible && !reduce.matches){
+        if(!raf)raf=requestAnimationFrame(loop);
+      }else{
+        cancelAnimationFrame(raf);
+        raf=0;
+        if(reduce.matches && W)draw(0);
+      }
+    };
+    new IntersectionObserver(([e])=>{visible=e.isIntersecting;syncStars();}).observe(cv);
+    reduce.addEventListener('change',syncStars);
+    addEventListener('pointermove', e => { if(reduce.matches)return; px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; }, { passive: true });
   }
 
   /* światło podążające za kursorem w hero */
   const hero = document.querySelector('[data-scene-wrap]');
-  if (hero && fine.matches && !reduce.matches) hero.addEventListener('pointermove', e => { const r = hero.getBoundingClientRect(); hero.style.setProperty('--sx', `${e.clientX - r.left}px`); hero.style.setProperty('--sy', `${e.clientY - r.top}px`); });
+  if (hero && fine.matches) hero.addEventListener('pointermove', e => { if(reduce.matches)return; const r = hero.getBoundingClientRect(); hero.style.setProperty('--sx', `${e.clientX - r.left}px`); hero.style.setProperty('--sy', `${e.clientY - r.top}px`); });
 
   /* scena: kategoria ↔ element domu lub materiał na działce */
   const fig = document.querySelector('[data-scene]');

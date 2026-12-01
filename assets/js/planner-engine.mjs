@@ -1,4 +1,4 @@
-import { demoPaint } from './demo-stock.mjs?v=2.3';
+import { demoPaint } from './demo-stock.mjs?v=2.4';
 
 export const SYSTEMS = {
   glue: { name: 'W611 · suchy tynk na kleju', faces: 1, layers: 1, spacings: [], profiles: false },
@@ -12,9 +12,9 @@ export const BOARDS = {
   h26: { label: 'Knauf H2 12,5 mm · 1,20 × 2,60 m', height: 2.6 },
 };
 export const FLOORS = {
-  laminate: { label: 'Laminat · Kronostep Dąb Ester AC4', pack: 2.22, board: [1.285, 0.192], underlay: 'underLam', use: 'Wnętrza suche. Ogrzewanie zgodnie z instrukcją podłogi i podkładu.', taxon: 'Laminat' },
-  vinyl: { label: 'SPC · Arbiton Amaron Wood Dąb Harlow', pack: 2.076, board: [1.511, 0.229], underlay: 'underSpc', use: 'Klasa 23/33/42. Niski opór cieplny, podkład dobrany do zamka SPC.', taxon: 'Winyl/SPC' },
-  wood: { label: 'Drewno · Barlinek Dąb 3-lamelowy', pack: 1.58, board: [1.092, 0.207], underlay: 'underLam', use: 'Deska warstwowa. Przy ogrzewaniu i zmiennej wilgotności stosuj instrukcję danego wyrobu.', taxon: 'Drewno' },
+  laminate: { label: 'Laminat · Kronostep Dąb Ester AC4', pack: 2.22, board: [1.285, 0.192], piecesPerPack: 9, underlay: 'underLam', use: 'Wnętrza suche. Ogrzewanie zgodnie z instrukcją podłogi i podkładu.', taxon: 'Laminat' },
+  vinyl: { label: 'SPC · Arbiton Amaron Wood Dąb Harlow', pack: 2.076, board: [1.511, 0.229], piecesPerPack: 6, underlay: 'underSpc', use: 'Klasa 23/33/42. Niski opór cieplny, podkład dobrany do zamka SPC.', taxon: 'Winyl/SPC' },
+  wood: { label: 'Drewno · Barlinek Dąb 3-lamelowy', pack: 1.58, board: [1.092, 0.207], piecesPerPack: 7, underlay: 'underLam', use: 'Deska warstwowa. Przy ogrzewaniu i zmiennej wilgotności stosuj instrukcję danego wyrobu.', taxon: 'Drewno' },
 };
 export const ROOFS = {
   t18: { label: 'Blachotrapez T18 Plus Dach · na wymiar', width: 1.127, orderWidth: 1.173, minAngle: 9, maxLength: 12, module: null },
@@ -32,7 +32,7 @@ export const titles = {
 };
 export const defaults = {
   gk: { system: 'partition', board: 'a26', length: 4.8, height: 2.6, spacing: 0.6, reserve: 10, uneven: 12, insulation: 'yes', openings: [] },
-  floor: { method: 'dimensions', area: 20, skirting: 0, packageMode: 'catalog', packageSize: 2.22, product: 'laminate', length: 5, width: 4, direction: 'long', doors: 0.9, reserve: 8, heated: 'no', damp: 'no' },
+  floor: { method: 'dimensions', area: 20, skirting: 0, skirtingMode:'perimeter', packageMode: 'catalog', packageSize: 2.22, product: 'laminate', length: 5, width: 4, direction: 'long', doors: 0.9, reserve: 8, heated: 'no', damp: 'no' },
   facade: { packageMode: 'catalog', packageSize: 2, perimeter: 36, height: 5.2, openings: 22, returns: 3, corners: 14, reserve: 6, eps: 'eps15', fixings: 6 },
   roof: { shape: 'gable', product: 't18', length: 8.4, width: 6.4, overhang: 0.3, vergeMode: 'same', verge: .3, method: 'angle', angle: 30, rise: 1.8, reserve: 8 },
   paint: { packageMode: 'catalog', packageSize: 10, product: 'akrylit', method: 'area', liters: 20, area: 48, length: 5, width: 4, height: 2.6, openings: 4, ceiling: 'no', coats: 2, coverage: 14, reserve: 8, primer: 'yes' },
@@ -144,7 +144,7 @@ function floor(v) {
   if (!chosen) throw new RangeError('Wybierz podłogę.');
   const area = withDimensions ? length * width : required(v.area, .1, 900, 'Powierzchnia podłogi');
   const perimeter = 2 * (length + width);
-  const skirting = withDimensions
+  const skirting = withDimensions && v.skirtingMode!=='manual'
     ? perimeter - required(v.doors, 0, Math.min(20, perimeter), 'Długość bez listew')
     : required(v.skirting, 0, 120, 'Długość listew');
   const across = v.direction === 'cross';

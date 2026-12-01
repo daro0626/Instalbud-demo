@@ -1,8 +1,8 @@
-import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.3';
-import { PRICE_DATE } from './catalog-data.mjs?v=2.3';
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.4';
+import { PRICE_DATE } from './catalog-data.mjs?v=2.4';
 
-import { demoProducts } from './demo-stock.mjs?v=2.3';
-import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.3';
+import { demoProducts } from './demo-stock.mjs?v=2.4';
+import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.4';
 
 const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
 const select = (id, label, options, when) => ({ id, label, options, when });
@@ -32,8 +32,9 @@ const fields = {
     number('length','Długość pomieszczenia',1,30,.01,'m','',floorDimensions), number('width','Szerokość pomieszczenia',1,30,.01,'m','',floorDimensions),
     number('area','Powierzchnia podłogi',.1,900,.01,'m²','Wpisz pole z pomiaru lub projektu.',v=>!floorDimensions(v)),
     select('direction','Kierunek układania',[['long','Wzdłuż długości'],['cross','W poprzek']],floorDimensions),
-    number('doors','Suma odcinków bez listew',0,20,.01,'m','Dodaj szerokości otworów drzwiowych i odcinki za zabudową.',floorDimensions),
-    number('skirting','Długość listew do montażu',0,120,.01,'m','Podaj długość po odjęciu przejść. Zostaw 0, jeśli liczysz samą podłogę.',v=>!floorDimensions(v)),
+    select('skirtingMode','Listwy',[['perimeter','Oblicz z obwodu pomieszczenia'],['manual','Podam długość lub pomijam listwy']],floorDimensions),
+    number('doors','Suma odcinków bez listew',0,20,.01,'m','Dodaj szerokości otworów drzwiowych i odcinki za zabudową.',v=>floorDimensions(v) && v.skirtingMode!=='manual'),
+    number('skirting','Długość listew do montażu',0,120,.01,'m','Podaj długość po odjęciu przejść. Zostaw 0, jeśli liczysz samą podłogę.',v=>!floorDimensions(v) || v.skirtingMode==='manual'),
     packageMode, packageSize(10,'m²'),
     select('heated','Ogrzewanie podłogowe',yesNo), select('damp','Podwyższona wilgotność',yesNo),
   ],
@@ -149,7 +150,7 @@ function mount(owner) {
         if (!choices.includes(values.spacing)) values.spacing=choices[0] || .6;
         buildControls(input.id);
       }
-      if (['method','shape','packageMode','vergeMode'].includes(id)) buildControls(input.id);
+      if (['method','shape','packageMode','vergeMode','skirtingMode'].includes(id)) buildControls(input.id);
       if (id==='product' && type==='paint') {
         values.coverage=PAINTS[values.product].capacity;
         paintColor=null;
@@ -290,7 +291,7 @@ function mount(owner) {
     button.disabled=true;
     message.textContent='Przygotowuję kosztorys…';
     try {
-      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.3');
+      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.4');
       const file=await makeEstimate(snapshot);
       if (revision!==pdfRevision) return;
       pdfUrl=URL.createObjectURL(file);
