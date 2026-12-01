@@ -28,6 +28,8 @@
     const menu = $('[data-text-menu]', li);
     if (!menu) return;
     const box = button.getBoundingClientRect();
+    const clearance = Math.max(8, hd.getBoundingClientRect().bottom - li.getBoundingClientRect().bottom + 8);
+    li.style.setProperty('--menu-clearance', `${clearance}px`);
     const center = box.left + box.width / 2;
     const minCenter = menu.offsetWidth / 2 + 14;
     const maxCenter = document.documentElement.clientWidth - minCenter;
@@ -58,9 +60,11 @@
     hd.classList.toggle('dd-on', anyOpen);
     document.body.classList.toggle('dd-open', anyOpen && !mobile.matches);
   };
-  addEventListener('resize', () => {
+  const realignOpenMenus = () => {
     if (!mobile.matches) lis.filter(li => li.classList.contains('open')).forEach(alignTextMenu);
-  });
+  };
+  addEventListener('resize', realignOpenMenus);
+  if ('ResizeObserver' in window) new ResizeObserver(realignOpenMenus).observe(hd);
   const closeAll = except => {
     if (pinned !== except) pinned = undefined;
     lis.forEach(li => { if (li !== except) setOpen(li, false); });

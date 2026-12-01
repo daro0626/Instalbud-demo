@@ -126,6 +126,12 @@ body.dd-open::after,body.menu-open::after{opacity:1;pointer-events:auto}
  .has-dd.open>.nav-b::before{content:"";position:absolute;top:100%;left:0;right:0;height:14px}
 }
 
+
+@media(min-width:640px){
+ .mm-text{top:calc(100% + var(--menu-clearance,8px));max-height:calc(100dvh - var(--hd-h) - 12px)}
+ .has-dd.open>.nav-b::before{height:calc(var(--menu-clearance,8px) + 4px)}
+}
+
 .nav-back{display:none}
 @media (max-width:639px){.nav.submenu-open .nav-back{display:block}}
 
