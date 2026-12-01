@@ -1,6 +1,6 @@
-import { PRODUCTS, marketPrice } from './catalog-data.mjs?v=2.5';
-import { demoProducts } from './demo-stock.mjs?v=2.5';
-import { decimal, ceil } from './planner-engine.mjs?v=2.5';
+import { PRODUCTS, marketPrice } from './catalog-data.mjs?v=2.6';
+import { demoProducts } from './demo-stock.mjs?v=2.6';
+import { decimal, ceil } from './planner-engine.mjs?v=2.6';
 
 const types = {
   a26:'Płyta gipsowo-kartonowa do suchych wnętrz',

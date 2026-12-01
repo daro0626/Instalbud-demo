@@ -180,11 +180,16 @@
       });
     }, { threshold: 0.06 });
     $$('[data-photo-reveal]').forEach(img => {
-      if (img.complete && !img.naturalWidth && !img.loading) return;
+      const background = img.matches('.phero-bg > .ph');
+      if (img.complete && !img.naturalWidth && (background || !img.loading)) {
+        if (background) img.classList.add('photo-unavailable');
+        return;
+      }
       img.classList.add('photo-pending');
       img.addEventListener('load', () => reveal(img), { once: true });
       img.addEventListener('error', () => {
         img.classList.remove('photo-pending');
+        if (background) img.classList.add('photo-unavailable');
         observer.unobserve(img);
       }, { once: true });
       observer.observe(img);

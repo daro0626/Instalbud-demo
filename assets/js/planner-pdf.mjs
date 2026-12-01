@@ -1,7 +1,7 @@
-import { decimal, pln } from './planner-engine.mjs?v=2.5';
-import { PRICE_DATE } from './catalog-data.mjs?v=2.5';
+import { decimal, pln } from './planner-engine.mjs?v=2.6';
+import { PRICE_DATE } from './catalog-data.mjs?v=2.6';
 
-import { needLabel, purchaseLabel, priceUnit } from './material-labels.mjs?v=2.5';
+import { needLabel, purchaseLabel, priceUnit } from './material-labels.mjs?v=2.6';
 
 const palette = {
   a:[139,47,51], b:[181,29,42], c:[137,85,18], d:[40,63,103], e:[131,75,37],

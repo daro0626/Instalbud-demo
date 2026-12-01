@@ -1,7 +1,15 @@
-import { examples, respond, containsPersonalData, basketSummary, basketRecap, checkoutSummary } from './advisor-engine.mjs?v=2.5';
-import { pln } from './planner-engine.mjs?v=2.5';
-import { demoProducts, demoColors, demoPaymentMethods } from './demo-stock.mjs?v=2.5';
-import { material, purchaseLabel, priceUnit, needLabel } from './material-labels.mjs?v=2.5';
+import { examples, respond, containsPersonalData, basketSummary, basketRecap, checkoutSummary } from './advisor-engine.mjs?v=2.6';
+import { pln } from './planner-engine.mjs?v=2.6';
+import { demoProducts, demoColors, demoPaymentMethods } from './demo-stock.mjs?v=2.6';
+import { material, purchaseLabel, priceUnit, needLabel } from './material-labels.mjs?v=2.6';
+
+if(typeof CSSViewTransitionRule==='undefined' || !('onpagereveal' in window)){
+  document.documentElement.classList.add('page-entry-fallback');
+}
+// A skipped browser transition still completes the ordinary link navigation.
+for(const type of ['pageswap','pagereveal']){
+  addEventListener(type,event=>event.viewTransition?.ready.catch(()=>{}));
+}
 
 const variant=document.body.className.match(/\bv-([a-e])\b/)?.[1]??'a';
 const header=document.querySelector('.hd-act,[data-advisor-header]');
@@ -244,7 +252,7 @@ function mount(){
     closers.set(dialog,setTimeout(finish,230));
     dialog.addEventListener('animationend',onEnd);
   }
-  for(const dialog of [chat,about]){
+  for(const dialog of [chat,about,basket,checkout]){
     dialog.addEventListener('cancel',event=>{event.preventDefault();dismiss(dialog);});
     dialog.addEventListener('click',event=>{if(event.target===dialog)dismiss(dialog);});
   }
@@ -508,8 +516,7 @@ function mount(){
     focusAfter(basket,basket.querySelector('[data-basket-close]'));
   }
 
-  basket.querySelector('[data-basket-close]').addEventListener('click',()=>basket.close());
-  basket.addEventListener('click',event=>{if(event.target===basket)basket.close();});
+  basket.querySelector('[data-basket-close]').addEventListener('click',()=>dismiss(basket));
   basket.addEventListener('close',()=>focusAfter(chat,cartTrigger));
   function refreshCheckout(){
     const summary=checkoutSummary(chosenRows(),cart.fulfillment,cart.payment);
@@ -549,7 +556,7 @@ function mount(){
     confirmation.querySelector('h3').focus();
   });
   checkout.addEventListener('click',event=>{
-    if(event.target===checkout || event.target.closest('[data-checkout-back]'))checkout.close();
+    if(event.target.closest('[data-checkout-back]'))dismiss(checkout);
   });
   checkout.addEventListener('close',()=>focusAfter(basket,checkoutNext));
   copy.addEventListener('click',async ()=>{

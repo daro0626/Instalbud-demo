@@ -1,8 +1,8 @@
-import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.5';
-import { PRICE_DATE } from './catalog-data.mjs?v=2.5';
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.6';
+import { PRICE_DATE } from './catalog-data.mjs?v=2.6';
 
-import { demoProducts } from './demo-stock.mjs?v=2.5';
-import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.5';
+import { demoProducts } from './demo-stock.mjs?v=2.6';
+import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.6';
 
 const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
 const select = (id, label, options, when) => ({ id, label, options, when });
@@ -90,6 +90,8 @@ function mount(owner) {
   const type = owner.dataset.planner;
   const form = owner.querySelector('.planner-controls');
   const output = owner.querySelector('.planner-result');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let resultFade;
   const status = owner.querySelector('.planner-live');
   const key = 'ib-v2-plan-' + type;
   const handoff = new URLSearchParams(location.search).has('doradca') ? load('ib-v23-handoff-'+type) : null;
@@ -165,7 +167,7 @@ function mount(owner) {
       if (input.type==='range') group.querySelector('input[type="number"]').value=input.value;
       syncRange(group.querySelector('[type="range"]'),value,group.querySelector('.exact span').textContent);
     }
-    update();
+    update(input.tagName === 'SELECT');
   });
   form.addEventListener('click', event=>{
     const button=event.target.closest('button');
@@ -180,7 +182,7 @@ function mount(owner) {
       advisorPreset=false;
     } else return;
     buildControls(index!==undefined || button.hasAttribute('data-add') ? 'p-width-'+(values.openings.length-1) : 'p-'+fields[type][0].id);
-    update();
+    update(true);
   });
 
   function costTable(rows) {
@@ -227,7 +229,9 @@ function mount(owner) {
     if (message) message.textContent='';
   }
 
-  function update() {
+  function update(fade=false) {
+    resultFade?.cancel();
+    if(fade && !reduceMotion.matches)resultFade=output.animate([{opacity:.55},{opacity:1}],{duration:180,easing:'ease-out'});
     resetPdf();
     save(key,values);
     try { plan=calculate(type,values); }
@@ -291,7 +295,7 @@ function mount(owner) {
     button.disabled=true;
     message.textContent='Przygotowuję kosztorys…';
     try {
-      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.5');
+      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.6');
       const file=await makeEstimate(snapshot);
       if (revision!==pdfRevision) return;
       pdfUrl=URL.createObjectURL(file);
