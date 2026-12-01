@@ -1,0 +1,42 @@
+/* Animowane tło planera — warstwa sceny i kontrastowe panele (moduł planner-scene.mjs). */
+.pscene-host{position:relative;isolation:isolate}
+.pscene-host>.wrap{position:relative;z-index:1}
+.pscene{position:sticky;top:0;z-index:0;display:block;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh;overflow:hidden;pointer-events:none;background:var(--bg,#0A1120);opacity:0;transition:opacity 1.2s cubic-bezier(.2,.75,.2,1)}
+.pscene.is-ready{opacity:1}
+.pscene.is-off{display:none}
+.pscene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* przyciemnienie: scena ma wspierać, nie konkurować z formularzem */
+.pscene::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(180deg,var(--bg,#0A1120) 0%,rgba(10,17,32,.4) 14%,rgba(10,17,32,.34) 50%,rgba(10,17,32,.55) 84%,var(--bg,#0A1120) 100%),
+  radial-gradient(120% 90% at 50% 45%,rgba(10,17,32,0) 40%,rgba(6,10,19,.55) 100%)}
+@supports not (height:100lvh){.pscene{height:100vh;margin-bottom:-100vh}}
+
+/* panele nad sceną: wyraźny, ciemny podkład pod tekstem i liczbami */
+.pscene-host .planner-controls,.pscene-host .planner-result,.pscene-host .material-sources{background:rgba(9,15,28,.9)}
+.pscene-host .planner-result{padding:clamp(14px,2vw,26px);border:1px solid var(--line,rgba(238,242,248,.12));border-radius:var(--card-r,6px)}
+.pscene-host .material-sources{padding:clamp(16px,2.2vw,28px);border:1px solid var(--line,rgba(238,242,248,.12));border-radius:var(--card-r,6px);margin-top:clamp(24px,3vw,40px)}
+
+/* okno na scenę nad planerem z paskiem etapów */
+.pscene-steps{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:clamp(140px,22vh,230px);margin:0 0 clamp(18px,2.4vw,28px);padding:0 0 16px;font-size:13px;color:var(--ink2,#C3CCDA);text-shadow:0 1px 10px rgba(3,6,12,.8)}
+.pscene-tag{font-weight:650;letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;color:var(--gold,#C9A65E)}
+.pscene-steps ol{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none}
+.pscene-steps li{display:flex;align-items:baseline;gap:8px;opacity:.6;transition:opacity .6s,color .6s}
+.pscene-steps li span{font-family:var(--font-d,Georgia,serif);font-size:14px;color:var(--muted,#9AA6B9)}
+.pscene-steps li.done{opacity:.85}
+.pscene-steps li.on{opacity:1;color:var(--ink,#EEF2F8)}
+.pscene-steps li.on span{color:var(--gold,#C9A65E)}
+.pscene-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(238,242,248,.14)}
+.pscene-bar b{position:absolute;inset:0;background:linear-gradient(90deg,var(--brand-red,#E1323C),var(--gold,#C9A65E));transform-origin:left;transform:scaleX(0)}
+
+/* telefon: scena widoczna od razu nad formularzem i przez półprzezroczyste panele */
+@media (max-width:850px){
+  .pscene-steps{min-height:26svh}
+  .pscene-steps ol{gap:6px 14px}
+  .pscene-host .planner-controls,.pscene-host .planner-result{background:rgba(9,15,28,.87)}
+  .pscene::after{background:linear-gradient(180deg,var(--bg,#0A1120) 0%,rgba(10,17,32,.25) 12%,rgba(10,17,32,.35) 50%,rgba(10,17,32,.6) 86%,var(--bg,#0A1120) 100%)}
+}
+@media (prefers-reduced-motion:reduce){.pscene{transition:none}.pscene-steps li{transition:none}}
+@media (forced-colors:active){.pscene{display:none}}
+@media print{.pscene,.pscene-steps{display:none!important}}
+
+.pscene-steps[hidden]{display:none}
