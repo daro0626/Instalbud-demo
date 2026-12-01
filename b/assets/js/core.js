@@ -15,6 +15,14 @@
   const fine = matchMedia('(hover:hover) and (pointer:fine) and (min-width:640px)');
   const lis = $$('[data-dd-li]');
   const mobile = matchMedia('(max-width:639px)');
+  const burger = $('[data-burger]'), nav = $('#menu');
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.className = 'nav-back';
+  back.textContent = 'Wróć do menu głównego';
+  nav.prepend(back);
+  $$('.nav-l > li', nav).forEach((item,index)=>item.style.setProperty('--nav-i',index));
+  let pinned;
   const alignTextMenu = li => {
     const button = $('[data-dd]', li);
     const menu = $('[data-text-menu]', li);
@@ -40,13 +48,13 @@
     if (open && !mobile.matches) alignTextMenu(li);
     if (open && mobile.matches && menu) menu.scrollTop = 0;
     const anyOpen = lis.some(item => item.classList.contains('open'));
+    nav.classList.toggle('submenu-open', anyOpen && mobile.matches);
     hd.classList.toggle('dd-on', anyOpen);
     document.body.classList.toggle('dd-open', anyOpen && !mobile.matches);
   };
   addEventListener('resize', () => {
     if (!mobile.matches) lis.filter(li => li.classList.contains('open')).forEach(alignTextMenu);
   });
-  let pinned;
   const closeAll = except => {
     if (pinned !== except) pinned = undefined;
     lis.forEach(li => { if (li !== except) setOpen(li, false); });
@@ -60,6 +68,10 @@
       closeAll(li);
       pinned = li;
       setOpen(li, true);
+      if (mobile.matches) {
+        nav.scrollTop=0;
+        back.focus({preventScroll:true});
+      }
     });
     li.addEventListener('pointerenter', e => {
       if (e.pointerType !== 'mouse' || !fine.matches) return;
@@ -98,7 +110,11 @@
     });
   });
   document.addEventListener('click', e => { if (!e.target.closest('[data-dd-li]')) closeAll(); });
-  const burger = $('[data-burger]'), nav = $('#menu');
+  back.addEventListener('click', () => {
+    const trigger = pinned && $('[data-dd]',pinned);
+    closeAll();
+    trigger?.focus({preventScroll:true});
+  });
   nav.toggleAttribute('inert', mobile.matches);
   const setMenu = open => {
     nav.toggleAttribute('inert', mobile.matches && !open);
@@ -117,6 +133,9 @@
     if (open && event.detail === 0) $('button', nav).focus();
   });
   nav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('click', e => {
+    if (mobile.matches && nav.classList.contains('open') && !hd.contains(e.target)) setMenu(false);
+  });
   const resetMenu = () => setMenu(false);
   if (mobile.addEventListener) mobile.addEventListener('change', resetMenu);
   else mobile.addListener(resetMenu);
