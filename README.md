@@ -12,6 +12,7 @@ Serwis demonstracyjny jest statyczny. Formularz symuluje wysyłkę, a strony HTM
 | `demo-v1.1` | `archive/demo-v1.1` | Fotografie, płynne odsłanianie, wzorniki i tekstury, pasek Funduszy Europejskich. |
 | `demo-v1.2` | `archive/demo-v1.2` | Fotograficzne D z tekstowym menu i przyciemnianym tłem. |
 | `demo-v2.0` | `archive/demo-v2.0` | Kino Blender w D, fotografia w E, planery, katalog, poradniki i opinie. |
+| `demo-v2.1` | `archive/demo-v2.1` | Jedna sekcja narzędzi z pięcioma planerami i obsługą wcześniejszych adresów. |
 
 Publikacja bieżącego demo korzysta z gałęzi `main` i katalogu `/(root)`. Tag i gałąź archiwalna wskazują ten sam commit danego wydania. Każda zawiera komplet stron, skryptów i zasobów potrzebnych do samodzielnego uruchomienia.
 
@@ -24,13 +25,13 @@ git switch main
 git pull --ff-only origin main
 git fetch origin --tags
 tag=demo-v1.1
-git restore --source="$tag" --staged --worktree -- . ':(exclude)README.md'
+git restore --source="$tag" --staged --worktree -- . ':(exclude)README.md' ':(exclude)docs'
 git diff --cached --stat
 git commit -m "Przywróć demo z $tag"
 git push origin main
 ```
 
-Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do wariantów dostępnych w danym wydaniu. Tag `demo-v1.1` przywraca menu D sprzed przebudowy. Tag `demo-v1.2` przywraca fotograficzne D z przebudowanym menu. Wybierz `demo-v2.0`, aby ponownie opublikować pięć wariantów. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
+Po udanym wdrożeniu otwórz publiczny adres i sprawdź start A oraz przejścia do wariantów dostępnych w danym wydaniu. Tag `demo-v1.1` przywraca menu D sprzed przebudowy. Tag `demo-v1.2` przywraca fotograficzne D z przebudowanym menu. Wybierz `demo-v2.1`, aby ponownie opublikować pięć wariantów ze wspólną sekcją planerów. [Wdrożenia](https://github.com/daro0626/Instalbud-demo/actions).
 
 ### Przełączenie bez commita
 
@@ -52,7 +53,7 @@ Otwórz [podgląd lokalny](http://127.0.0.1:8173/). Podgląd korzysta z plików 
 
 ## Testy i odbiór
 
-`node --test tests/planery.test.mjs` uruchamia testy obliczeń i spójności katalogu. Ceny i dane produktów są wspólne dla pięciu wariantów i znajdują się w `assets/js/catalog-data.mjs`. [Raport odbiorczy ze zrzutami](docs/odbior-demo-v2.0.md).
+`node --test tests/planery.test.mjs` uruchamia testy obliczeń, spójności katalogu i nawigacji do planerów. Ceny i dane produktów są wspólne dla pięciu wariantów i znajdują się w `assets/js/catalog-data.mjs`. [Raport odbiorczy 2.1 ze zrzutami](docs/odbior-demo-v2.1.md) · [Raport odbiorczy 2.0](docs/odbior-demo-v2.0.md).
 
 ## Źródła materiałów
 

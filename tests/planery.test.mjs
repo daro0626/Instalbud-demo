@@ -1,6 +1,7 @@
 import { test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { calculate, cost, defaults } from '../assets/js/planner-engine.mjs';
+import { calculate, cost, defaults, titles } from '../assets/js/planner-engine.mjs';
 import { PRODUCTS, marketPrice } from '../assets/js/catalog-data.mjs';
 
 const plan = (type, changes = {}) => calculate(type, { ...defaults[type], ...changes });
@@ -175,4 +176,25 @@ test('Niezależne wysięgi dachu zachowują wynik i domyślną geometrię', () =
   near(p.diagram.run,5.1);
   near(plan('roof',basic).diagram.length,13.2);
   near(plan('roof',{...basic,vergeMode:'custom',verge:.4,shape:'hip'}).diagram.length,13.2);
+});
+
+
+test('Każdy wariant pokazuje pięć planerów i zachowuje dawne kotwice bez starych formularzy', () => {
+  const legacy = { dach:'roof', elewacja:'facade', farba:'paint', panele:'floor' };
+  const oldTools = /data-calc|szybkie kalkulatory|kalkulator (?:dachu|elewacji|farby|paneli)|wynik z kalkulatora|href="[^"]*narzedzia\.html/i;
+  const root = new URL('../', import.meta.url);
+  assert.doesNotMatch(readFileSync(new URL('index.html',root),'utf8'), oldTools);
+  for (const variant of ['a','b','c','d','e']) {
+    const dir = new URL(variant+'/',root);
+    for (const file of readdirSync(dir).filter(name=>name.endsWith('.html'))) {
+      assert.doesNotMatch(readFileSync(new URL(file,dir),'utf8'),oldTools,variant+'/'+file);
+    }
+    const hub = readFileSync(new URL('planery.html',dir),'utf8');
+    assert.deepEqual([...hub.matchAll(/<h3 class="h3">([^<]+)<\/h3>/g)].map(match=>match[1]),Object.values(titles));
+    const alias = readFileSync(new URL('narzedzia.html',dir),'utf8');
+    assert.ok(alias.includes('planner-links.mjs'),variant);
+    for (const [anchor,type] of Object.entries(legacy)) {
+      assert.match(alias,new RegExp(`<li id="${anchor}"[^>]*><a href="planer-${type}\\.html">`),variant+'/'+anchor);
+    }
+  }
 });
