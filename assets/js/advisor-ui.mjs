@@ -12,7 +12,7 @@ function mount(){
   const fragment=document.createElement('template');
   fragment.innerHTML=`
     <button class="advisor-about-link" type="button" aria-haspopup="dialog" aria-controls="ib-advisor-about">O asystencie</button>
-    <button class="advisor-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor" aria-label="Otwórz Doradcę INSTALBUD">
+    <button class="advisor-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor" aria-label="Doradca INSTALBUD">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h9m-9 3.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span>Doradca INSTALBUD</span>
     </button>
@@ -102,19 +102,18 @@ function mount(){
     const usesStack=box && box.right>right && box.top<h-safeGap;
     const stacked=box && usesStack ? h-box.top+7 : 0;
     const bottom=Math.max(safeGap+12,stacked);
+    const pageHeader=header.closest('.hd');
+    const ceiling=Math.max(10,pageHeader?.getBoundingClientRect().bottom??0)+6;
+    const maxLift=h-ceiling-height;
+    const controls=[...document.querySelectorAll('main .btn, main button, main input, main select, main textarea, .pscene-steps ol, .pscene-tag, .pscene-bar')]
+      .map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height && r.bottom>ceiling && r.top<h);
+    const isBlocked=(x,b)=>controls.some(r=>r.left<x+width && r.right>x && r.bottom>h-b-height && r.top<h-b);
+    const breaks=[bottom,...controls.map(rect=>h-rect.top+.5).filter(b=>b>bottom && b<maxLift)].sort((a,b)=>a-b);
     let lift=bottom, left=false;
-    {
-      // Keep the floating control clear of the selector and visible purchase/form controls.
-      const userControls=[...document.querySelectorAll('main .btn, main button, main input, main select, main textarea')]
-        .map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height && r.bottom>h-bottom-height-205 && r.top<h);
-      const isBlocked=(x,b)=>userControls.find(r=>r.left<x+width+4 && r.right>x-4 && r.bottom>h-b-height-4 && r.top<h-b+4);
-      while(lift<bottom+190){
-        const obstruction=isBlocked(right,lift);
-        if(!obstruction)break;
-        const leftFits=!isBlocked(edge,lift) && (!box || box.left>=edge+width || h-lift<=box.top);
-        if(leftFits){left=true;break;}
-        lift=h-obstruction.top+5;
-      }
+    for(const offset of breaks){
+      if(!isBlocked(right,offset)){lift=offset;break;}
+      const dockClear=!box || box.left>=edge+width || h-offset<=box.top;
+      if(dockClear && !isBlocked(edge,offset)){lift=offset;left=true;break;}
     }
     launcher.style.setProperty('--advisor-lift',lift+'px');
     launcher.toggleAttribute('data-advisor-left',left);

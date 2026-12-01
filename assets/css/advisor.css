@@ -119,7 +119,7 @@ html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bot
 .advisor-dialog .advisor-copy-fallback { min-height:100px }
 .advisor-dialog [hidden] { display:none }
 @media(max-width:639px){
-  .advisor-launch { font-size:.82rem; padding-inline:12px; }
+  .advisor-launch { min-height:44px; bottom:var(--advisor-lift,calc(70px + env(safe-area-inset-bottom,0px))); font-size:.82rem; padding-inline:12px; }
   .advisor-dialog { border-radius:14px; }
   .advisor-dialog[open] { position:fixed; width:auto; left:max(8px,env(safe-area-inset-left,0px)); right:max(8px,env(safe-area-inset-right,0px)); }
   .advisor-chat[open] { top:calc(var(--advisor-offset,0px) + max(8px,env(safe-area-inset-top,0px))); bottom:auto; height:calc(var(--advisor-vh,100dvh) - max(16px,env(safe-area-inset-bottom,0px) + 10px)); }
