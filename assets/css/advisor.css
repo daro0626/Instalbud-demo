@@ -1,18 +1,25 @@
 /* Shared floating controls, themed by each of the five variants. */
-.advisor-launch {
+.advisor-bubble {
   position:fixed; z-index:89;
   bottom:max(var(--advisor-lift,12px),calc(12px + env(safe-area-inset-bottom,0px)));
   right:max(12px,env(safe-area-inset-right,0px),min(3vw,48px));
-  display:inline-flex; align-items:center; gap:9px; min-height:46px; padding:0 14px;
+  display:inline-flex; align-items:center;
   color:var(--ink); background:var(--paper,var(--bg)); border:1px solid var(--accent-text,var(--line2)); border-radius:24px;
-  box-shadow:0 7px 26px #14172042; font:650 .83rem/1.12 var(--font-b); cursor:pointer; touch-action:manipulation;
-  white-space:nowrap; animation:advisor-enter .38s ease-out both;
+  box-shadow:0 7px 26px #14172042; font:650 .83rem/1.12 var(--font-b);
 }
-.advisor-launch[data-advisor-left] { right:auto; left:max(12px,env(safe-area-inset-left,0px),min(3vw,48px)) }
-.advisor-launch svg { flex:none; color:var(--accent-text,var(--ink)); animation:advisor-invite 14s 4s ease-in-out infinite }
-.advisor-launch:hover { box-shadow:0 7px 26px #14172062 }
-@keyframes advisor-invite { 0%,6%,100%{scale:1} 3%{scale:1.15} }
-body.menu-open .advisor-launch { visibility:hidden }
+.advisor-bubble[hidden] { display:none }
+.advisor-bubble[data-attention] { animation:advisor-enter .38s ease-out both }
+.advisor-bubble[data-advisor-left] { right:auto; left:max(12px,env(safe-area-inset-left,0px),min(3vw,48px)) }
+.advisor-launch,.advisor-hide-bubble,.advisor-header-launch {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; border:0; background:none; color:inherit; font:inherit; cursor:pointer; touch-action:manipulation;
+}
+.advisor-launch { gap:8px; padding:0 12px; border-radius:24px 0 0 24px; white-space:nowrap; }
+.advisor-launch svg { flex:none; color:var(--accent-text,var(--ink)); }
+.advisor-hide-bubble { width:44px; border-inline-start:1px solid var(--line); border-radius:0 24px 24px 0; font-size:1.28rem; font-weight:400; }
+.advisor-header-launch { min-width:44px; border-radius:50%; color:var(--nav-ink,var(--ink)); padding:0; }
+.advisor-launch:hover,.advisor-hide-bubble:hover,.advisor-header-launch:hover { background:var(--line); }
+body.menu-open .advisor-bubble { visibility:hidden }
 .advisor-about-link {
   min-height:44px; padding:3px 4px; background:none; border:0; color:var(--nav-ink,var(--ink));
   font:580 .76rem/1.15 var(--font-b); text-decoration:underline; text-underline-offset:.2em;
@@ -39,7 +46,7 @@ html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bot
   right:clamp(18px,3vw,48px); bottom:calc(78px + env(safe-area-inset-bottom,0px));
   height:min(660px,calc(var(--advisor-vh,100dvh) - 108px));
 }
-.advisor-basket,.advisor-about {
+.advisor-basket,.advisor-about,.advisor-checkout {
   top:calc(var(--advisor-offset,0px) + var(--advisor-vh,100dvh)/2); left:50%; transform:translate(-50%,-50%);
   width:min(640px,calc(100vw - 36px)); max-height:calc(var(--advisor-vh,100dvh) - 30px);
 }
@@ -80,10 +87,10 @@ html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bot
 .advisor-quote small { color:var(--ink2) }
 .advisor-links { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:8px }
 .advisor-links a { display:inline-flex; align-items:center; padding:0; height:auto; border:0; border-radius:0; min-height:44px; font-size:.83rem; text-decoration:underline; text-underline-offset:.18em }
-.advisor-dialog .advisor-primary,.advisor-input button,.advisor-basket-footer>button {
+.advisor-dialog .advisor-primary,.advisor-input button {
   background:var(--accent); color:var(--accent-ink,#fff); padding-inline:12px;
 }
-.advisor-dialog .advisor-primary:hover,.advisor-input button:hover,.advisor-basket-footer>button:hover { background:var(--accent-h,var(--accent)); }
+.advisor-dialog .advisor-primary:hover,.advisor-input button:hover { background:var(--accent-h,var(--accent)); }
 .advisor-compose { min-width:0; padding:8px 14px 10px; border-top:1px solid var(--line); }
 .advisor-compose>p { margin:6px 0 0; color:var(--ink2); font-size:.73rem }
 .advisor-suggestions { display:flex; gap:4px; overflow-x:auto; scrollbar-width:thin; margin-block:0 7px; padding-bottom:2px }
@@ -112,18 +119,47 @@ html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bot
 .advisor-extra-rows label { min-height:44px; cursor:pointer }
 .advisor-method label { display:inline-flex; align-items:center; gap:4px; min-height:44px; margin-inline-end:15px; cursor:pointer }
 .advisor-basket-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 12px; padding:12px 17px; border-top:1px solid var(--line) }
+.advisor-cta-compact { display:none }
+.advisor-basket-actions { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; }
+.advisor-dialog .advisor-link-button { text-decoration:underline; text-underline-offset:.2em; }
 .advisor-basket-footer strong { display:block; font-size:1.24rem; font-variant-numeric:tabular-nums }
 .advisor-total-label,.advisor-terms,.advisor-copy-status { margin:0; color:var(--ink2); font-size:.8rem }
 .advisor-copy-status:not(:empty) { flex-basis:100% }
 .advisor-terms { padding-block:2px 8px }
 .advisor-dialog .advisor-copy-fallback { min-height:100px }
+body:has(.advisor-checkout[open]) .advisor-basket,
+body:has(.advisor-checkout[open]) .advisor-chat { visibility:hidden }
+body:has(.advisor-checkout[open]) .advisor-basket::backdrop,
+body:has(.advisor-checkout[open]) .advisor-chat::backdrop { display:none }
+.advisor-checkout::backdrop { background:#09101cba }
+.advisor-checkout { width:min(580px,calc(100vw - 32px)); }
+.advisor-checkout-form { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0; }
+.advisor-checkout-content,.advisor-confirmation {
+  min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px 17px;
+}
+.advisor-checkout-prices {
+  margin:2px 0 16px; padding:6px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg);
+}
+.advisor-checkout-prices>div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:5px 0; }
+.advisor-checkout-prices dd { margin:0; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.advisor-checkout-prices .advisor-checkout-total { border-top:1px solid var(--line); margin-top:4px; padding-block:8px; font-weight:700; }
+.advisor-checkout-actions { display:flex; justify-content:space-between; gap:6px; padding:10px 17px; border-top:1px solid var(--line); }
+.advisor-confirmation h3 { margin:0; font:650 1.2rem/1.25 var(--font-d,var(--font-b)); }
+.advisor-confirmation p { margin-block:8px 14px; }
 .advisor-dialog [hidden] { display:none }
 @media(max-width:639px){
-  .advisor-launch { min-height:44px; bottom:var(--advisor-lift,calc(70px + env(safe-area-inset-bottom,0px))); font-size:.82rem; padding-inline:12px; }
+  .advisor-bubble { bottom:var(--advisor-lift,calc(70px + env(safe-area-inset-bottom,0px))); font-size:.82rem; }
+  .hd-act:has(.advisor-header-launch) { gap:3px }
+  .advisor-about-link { padding-inline:0; font-size:.72rem; }
+  .advisor-basket-actions { justify-content:space-between; flex:auto; }
+  .advisor-basket-actions .advisor-primary { flex:1 1 140px; }
+  .advisor-cta-wide { display:none }
+  .advisor-cta-compact { display:inline }
+  .advisor-checkout-content,.advisor-confirmation,.advisor-checkout-actions { padding-inline:11px; }
   .advisor-dialog { border-radius:14px; }
   .advisor-dialog[open] { position:fixed; width:auto; left:max(8px,env(safe-area-inset-left,0px)); right:max(8px,env(safe-area-inset-right,0px)); }
   .advisor-chat[open] { top:calc(var(--advisor-offset,0px) + max(8px,env(safe-area-inset-top,0px))); bottom:auto; height:calc(var(--advisor-vh,100dvh) - max(16px,env(safe-area-inset-bottom,0px) + 10px)); }
-  .advisor-basket[open],.advisor-about[open] { transform:translateY(-50%); }
+  .advisor-basket[open],.advisor-about[open],.advisor-checkout[open] { transform:translateY(-50%); }
   .advisor-head,.advisor-basket-content,.advisor-basket-footer { padding-inline:11px }
   .advisor-head { gap:3px; padding-block:9px; }
   .advisor-dialog button[data-advisor-reset] { font-size:.73rem; padding-inline:4px; }
@@ -140,5 +176,5 @@ html.advisor-stack .ft-bot { padding-bottom:calc(120px + env(safe-area-inset-bot
 }
 
 @media (prefers-reduced-motion:reduce) {
-  .advisor-launch,.advisor-launch svg,.advisor-dialog,.advisor-dialog::backdrop,.advisor-message,.advisor-thinking p::after { animation:none!important }
+  .advisor-bubble,.advisor-dialog,.advisor-dialog::backdrop,.advisor-message,.advisor-thinking p::after { animation:none!important }
 }

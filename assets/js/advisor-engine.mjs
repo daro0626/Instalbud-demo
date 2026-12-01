@@ -1,6 +1,6 @@
-import { calculate, cost, defaults, PAINTS, FLOORS, decimal, pln, purchaseRow, facadeFinishUse } from './planner-engine.mjs?v=2.4';
-import { demoPaint, demoProducts, demoColors, demoFulfillment } from './demo-stock.mjs?v=2.4';
-import { product, material, purchaseLabel, priceUnit, needLabel, unitPrice } from './material-labels.mjs?v=2.4';
+import { calculate, cost, defaults, PAINTS, FLOORS, decimal, pln, purchaseRow, facadeFinishUse } from './planner-engine.mjs?v=2.5';
+import { demoPaint, demoProducts, demoColors, demoFulfillment, demoDelivery, demoPaymentMethods } from './demo-stock.mjs?v=2.5';
+import { product, material, purchaseLabel, priceUnit, needLabel, unitPrice } from './material-labels.mjs?v=2.5';
 
 export const examples = [
   'Czy mogę u was zamówić farbę Ceresit? Potrzebuję 20 litrów.',
@@ -381,6 +381,14 @@ export function basketSummary(rows,fulfillment) {
   const prices=new Map(rows.map(row=>[row.code,Object.hasOwn(row,'price')?row.price:unitPrice(row.code)]));
   const summary=cost(rows,code=>prices.get(code));
   return { ...summary, terms:demoFulfillment(rows,fulfillment) };
+}
+
+export function checkoutSummary(rows, fulfillment, payment) {
+  const { total:materials, missing } = basketSummary(rows, fulfillment);
+  const delivery = demoDelivery(rows, fulfillment);
+  const total = rows.length && !missing ? (Math.round(materials * 100) + delivery.cents) / 100 : null;
+  const paymentLabel = Object.hasOwn(demoPaymentMethods,payment) ? demoPaymentMethods[payment] : null;
+  return { materials, missing, delivery, total, paymentLabel, ready:total!==null && paymentLabel!==null };
 }
 
 export function basketRecap(summary, fulfillment) {

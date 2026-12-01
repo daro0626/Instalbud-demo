@@ -19,6 +19,19 @@ export const demoColors = { bialy:'biały', szary:'szary', bezowy:'beżowy', kre
 
 const location = 'Magazyn pokazowy · Trzebinia';
 
+export const demoPaymentMethods = {
+  transfer:'Przelew',
+  card:'Karta',
+  mobile:'Płatność mobilna',
+};
+
+export function demoDelivery(rows, fulfillment) {
+  if(fulfillment==='pickup') return { cents:0, label:'Odbiór w składzie' };
+  return rows.some(row=>['roof','facade'].includes(row.family))
+    ? { cents:14900, label:'Przykładowy transport lokalny' }
+    : { cents:2900, label:'Przykładowa dostawa standardowa' };
+}
+
 export function sampleStock(code, option) {
   const specialOrder = option === 'kremowy' || option === 'indywidualny';
   const available = specialOrder ? 0 : code === demoPaint.code ? 16 : 60;

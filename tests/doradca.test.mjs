@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { respond, basketSummary, basketRecap } from '../assets/js/advisor-engine.mjs';
+import { respond, basketSummary, basketRecap, checkoutSummary } from '../assets/js/advisor-engine.mjs';
 import { calculate, cost, defaults, pln } from '../assets/js/planner-engine.mjs';
 import { PRODUCTS, marketPrice } from '../assets/js/catalog-data.mjs';
 import { material, needLabel, purchaseLabel, priceUnit } from '../assets/js/material-labels.mjs';
@@ -171,4 +171,38 @@ test('Doprecyzowanie i korekty działają w różnych kategoriach', ()=>{
   const newTopic=respond(changed.state,'Farba Ceresit 20 l');
   assert.equal(newTopic.state.fulfillment,undefined);
   assert.equal(newTopic.quote.rows[0].quantity,2);
+});
+
+test('Symulacja płatności dolicza demonstracyjną dostawę do aktualnych cen i ilości', () => {
+  const {rows}=respond(null,'farba ceresit 20 l').quote;
+  const pickup=checkoutSummary(rows,'pickup','transfer');
+  assert.equal(pickup.total,258);
+  assert.equal(pickup.delivery.cents,0);
+  assert.equal(pickup.paymentLabel,'Przelew');
+  assert.equal(pickup.ready,true);
+  const updated=[{...rows[0], price:119.99, quantity:3},{code:'film',quantity:1,...material('film')}];
+  const delivery=checkoutSummary(updated,'delivery','mobile');
+  assert.equal(delivery.materials,372.87);
+  assert.equal(delivery.delivery.cents,2900);
+  assert.equal(delivery.total,401.87);
+  assert.equal(delivery.paymentLabel,'Płatność mobilna');
+  const roof=respond(null,'54 metry kwadratowe blachy T18').quote.rows;
+  assert.equal(checkoutSummary(roof,'delivery','card').delivery.cents,14900);
+});
+
+test('Koszyk pusty, brak ceny i nieznana płatność blokują potwierdzenie', () => {
+  const {rows}=respond(null,'farba ceresit 20 l').quote;
+  assert.equal(checkoutSummary([],'pickup','card').total,null);
+  assert.equal(checkoutSummary([],'pickup','card').ready,false);
+  const incomplete=checkoutSummary([...rows,{code:'film',quantity:1,...material('film'),price:null}],'delivery','card');
+  assert.equal(incomplete.materials,258);
+  assert.equal(incomplete.missing,1);
+  assert.equal(incomplete.total,null);
+  assert.equal(incomplete.ready,false);
+  for(const other of [undefined,'unknown','constructor']){
+    const checkout=checkoutSummary(rows,'pickup',other);
+    assert.equal(checkout.total,258);
+    assert.equal(checkout.paymentLabel,null);
+    assert.equal(checkout.ready,false);
+  }
 });

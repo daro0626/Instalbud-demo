@@ -1,21 +1,25 @@
-import { examples, respond, containsPersonalData, basketSummary, basketRecap } from './advisor-engine.mjs?v=2.4';
-import { pln } from './planner-engine.mjs?v=2.4';
-import { demoProducts, demoColors } from './demo-stock.mjs?v=2.4';
-import { material, purchaseLabel, priceUnit, needLabel } from './material-labels.mjs?v=2.4';
+import { examples, respond, containsPersonalData, basketSummary, basketRecap, checkoutSummary } from './advisor-engine.mjs?v=2.5';
+import { pln } from './planner-engine.mjs?v=2.5';
+import { demoProducts, demoColors, demoPaymentMethods } from './demo-stock.mjs?v=2.5';
+import { material, purchaseLabel, priceUnit, needLabel } from './material-labels.mjs?v=2.5';
 
 const variant=document.body.className.match(/\bv-([a-e])\b/)?.[1]??'a';
 const header=document.querySelector('.hd-act,[data-advisor-header]');
+const bubbleDelay=15000;
+const bubbleKey='ib-v25-advisor-bubble';
 if (header && typeof HTMLDialogElement!=='undefined') mount();
 
 function mount(){
   const pages=new URL(`../../${variant}/`,import.meta.url);
   const fragment=document.createElement('template');
+  const icon='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h9m-9 3.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   fragment.innerHTML=`
     <button class="advisor-about-link" type="button" aria-haspopup="dialog" aria-controls="ib-advisor-about">O asystencie</button>
-    <button class="advisor-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor" aria-label="Doradca INSTALBUD">
-      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h9m-9 3.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-      <span>Doradca INSTALBUD</span>
-    </button>
+    <button class="advisor-header-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor" aria-label="Otwórz doradcę" title="Doradca INSTALBUD">${icon}</button>
+    <div class="advisor-bubble" hidden>
+      <button class="advisor-launch" type="button" aria-haspopup="dialog" aria-controls="ib-advisor">${icon}<span>Doradca INSTALBUD</span></button>
+      <button class="advisor-hide-bubble" type="button" aria-label="Ukryj dymek doradcy" title="Ukryj dymek doradcy">×</button>
+    </div>
     <dialog class="advisor-dialog advisor-chat" id="ib-advisor" aria-labelledby="ib-advisor-title" aria-describedby="ib-advisor-mode">
       <header class="advisor-head">
         <div><h2 id="ib-advisor-title">Doradca INSTALBUD</h2><p id="ib-advisor-mode">Tryb demonstracyjny • symulowane ceny, dostępność i terminy</p></div>
@@ -39,7 +43,7 @@ function mount(){
       </header>
       <div class="advisor-about-copy">
         <p>Doradca INSTALBUD pomaga oszacować ilości materiałów, przeliczyć pełne opakowania i porównać ceny z katalogu. Z rozmowy możesz przejść do planera, zapisać kosztorys PDF albo sprawdzić listę w koszyku.</p>
-        <p>To lokalna symulacja regułowa, bez modelu AI. Dostępność i terminy odbioru lub dostawy pochodzą z przykładowego magazynu. Koszyk służy do sprawdzenia i skopiowania listy, bez składania zamówień ani płatności.</p>
+        <p>To lokalna symulacja regułowa. Dostępność i terminy pochodzą z przykładowego magazynu. W koszyku możesz przećwiczyć wybór dostawy i płatności na fikcyjnych danych.</p>
       </div>
       <footer><button type="button" class="advisor-primary" data-about-chat>Przejdź do rozmowy</button></footer>
     </dialog>
@@ -52,22 +56,57 @@ function mount(){
         <p class="advisor-empty" hidden>Lista jest pusta. Wróć do rozmowy, aby wybrać materiały.</p>
         <ul class="advisor-items" aria-label="Materiały w koszyku"></ul>
         <fieldset class="advisor-extras" hidden><legend>Dodatki opcjonalne</legend><div class="advisor-extra-rows"></div></fieldset>
-        <fieldset class="advisor-method"><legend>Odbiór lub dostawa</legend>
-          <label><input type="radio" name="ib-method" value="pickup"> Odbiór</label>
-          <label><input type="radio" name="ib-method" value="delivery"> Dostawa</label>
-        </fieldset>
         <p class="advisor-terms"></p>
         <textarea class="advisor-copy-fallback" readonly aria-label="Podsumowanie do skopiowania" hidden></textarea>
       </div>
       <footer class="advisor-basket-footer">
         <div><span class="advisor-total-label">Razem materiały</span><strong class="advisor-total" role="status"></strong></div>
-        <button type="button" data-basket-copy>Kopiuj podsumowanie</button>
+        <div class="advisor-basket-actions">
+          <button type="button" class="advisor-primary" data-checkout-next><span class="advisor-cta-wide">Przejdź do dostawy i zapłać</span><span class="advisor-cta-compact">Dostawa i płatność</span></button>
+          <button type="button" class="advisor-link-button" data-basket-copy>Kopiuj podsumowanie</button>
+        </div>
         <p class="advisor-copy-status" role="status"></p>
       </footer>
+    </dialog>
+    <dialog class="advisor-dialog advisor-checkout" id="ib-checkout" aria-labelledby="ib-checkout-title" aria-describedby="ib-checkout-mode">
+      <header class="advisor-head">
+        <div><h2 id="ib-checkout-title">Dostawa i płatność</h2><p id="ib-checkout-mode">Tryb demonstracyjny. Symulacja bez obciążenia i wysyłki zamówienia.</p></div>
+        <button type="button" class="advisor-close" data-checkout-back aria-label="Wróć do koszyka" title="Wróć do koszyka">×</button>
+      </header>
+      <form class="advisor-checkout-form" autocomplete="off">
+        <div class="advisor-checkout-content">
+          <fieldset class="advisor-method"><legend>Sposób odbioru</legend>
+            <label><input type="radio" name="fulfillment" value="pickup"> Odbiór w składzie</label>
+            <label><input type="radio" name="fulfillment" value="delivery"> Dostawa demo</label>
+          </fieldset>
+          <p class="advisor-terms" data-checkout-delivery-label></p>
+          <dl class="advisor-checkout-prices" aria-live="polite">
+            <div><dt>Materiały brutto</dt><dd data-checkout-materials></dd></div>
+            <div><dt>Dostawa · koszt orientacyjny</dt><dd data-checkout-delivery></dd></div>
+            <div class="advisor-checkout-total"><dt>Łącznie brutto · demo</dt><dd data-checkout-total></dd></div>
+          </dl>
+          <p data-checkout-missing hidden>Wróć do koszyka i usuń pozycje bez ceny, aby obliczyć pełną kwotę.</p>
+          <fieldset class="advisor-method"><legend>Przykładowa metoda płatności</legend>
+            ${Object.entries(demoPaymentMethods).map(([key,label])=>`<label><input type="radio" name="payment" value="${key}" required> ${label}</label>`).join('')}
+          </fieldset>
+        </div>
+        <footer class="advisor-checkout-actions">
+          <button type="button" class="advisor-link-button" data-checkout-back>Wróć do koszyka</button>
+          <button type="submit" class="advisor-primary" data-checkout-pay>Symuluj płatność</button>
+        </footer>
+      </form>
+      <section class="advisor-confirmation" data-checkout-confirmation hidden>
+        <h3 tabindex="-1">Symulowane zamówienie potwierdzone</h3>
+        <p data-checkout-confirmed-summary></p>
+        <p>To potwierdzenie demonstracyjne. Płatność i zamówienie pozostają w tej przeglądarce.</p>
+        <button type="button" class="advisor-primary" data-checkout-back>Wróć do koszyka</button>
+      </section>
     </dialog>`;
-  const [aboutLink,launcher,chat,about,basket]=fragment.content.children;
-  header.append(aboutLink);
-  document.body.append(launcher,chat,about,basket);
+  const [aboutLink,headerLaunch,bubble,chat,about,basket,checkout]=fragment.content.children;
+  const launcher=bubble.querySelector('.advisor-launch');
+  const hideBubble=bubble.querySelector('.advisor-hide-bubble');
+  header.append(aboutLink,headerLaunch);
+  document.body.append(bubble,chat,about,basket,checkout);
 
   const log=chat.querySelector('.advisor-transcript');
   const suggestions=chat.querySelector('.advisor-suggestions');
@@ -77,26 +116,62 @@ function mount(){
   const closeChat=chat.querySelector('[data-advisor-close]');
   const closeAbout=about.querySelector('[data-about-close]');
   const talk=about.querySelector('[data-about-chat]');
-  const method=basket.querySelector('.advisor-method');
   const itemList=basket.querySelector('.advisor-items');
   const extraList=basket.querySelector('.advisor-extra-rows');
   const extraField=basket.querySelector('.advisor-extras');
   const copy=basket.querySelector('[data-basket-copy]');
+  const checkoutNext=basket.querySelector('[data-checkout-next]');
   const fallback=basket.querySelector('.advisor-copy-fallback');
   const copyStatus=basket.querySelector('.advisor-copy-status');
+  const checkoutForm=checkout.querySelector('form');
+  const checkoutPay=checkout.querySelector('[data-checkout-pay]');
+  const confirmation=checkout.querySelector('[data-checkout-confirmation]');
   const viewport=window.visualViewport;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const savedCarts=new WeakMap();
-  let state, pending, cart, cartTrigger, aboutOpener, layoutFrame, repositionUntil=0;
+  let state, pending, cart, cartTrigger, aboutOpener, chatOpener, layoutFrame, bubbleTimer, repositionUntil=0;
   const dock=document.querySelector('.vsw');
   const closers=new WeakMap();
+  let bubbleState={start:Date.now(),shown:false,dismissed:false};
+
+  function writeBubbleState(){
+    try { sessionStorage.setItem(bubbleKey,JSON.stringify(bubbleState)); } catch { /* Optional. */ }
+  }
+  function syncBubble(){
+    clearTimeout(bubbleTimer);
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(bubbleKey));
+      if(saved && Number.isFinite(saved.start))bubbleState=saved;
+      else writeBubbleState();
+    } catch { /* Keep the same state on this page. */ }
+    const remaining=bubbleState.start+bubbleDelay-Date.now();
+    if(bubbleState.dismissed || remaining>0){
+      bubble.hidden=true;
+      document.documentElement.classList.remove('advisor-stack');
+      if(!bubbleState.dismissed)bubbleTimer=setTimeout(syncBubble,remaining);
+      return;
+    }
+    if(!bubbleState.shown){
+      bubble.dataset.attention='';
+      bubbleState.shown=true;
+      writeBubbleState();
+    }
+    bubble.hidden=false;
+    queueLayout();
+  }
+  hideBubble.addEventListener('click',()=>{
+    bubbleState.dismissed=true;
+    writeBubbleState();
+    syncBubble();
+    headerLaunch.focus({preventScroll:true});
+  });
 
   function placeLauncher(){
     layoutFrame=0;
     const w=innerWidth, h=innerHeight, box=dock?.getBoundingClientRect();
-    const width=launcher.offsetWidth, height=launcher.offsetHeight;
+    const width=bubble.offsetWidth, height=bubble.offsetHeight;
     if(!width || !height)return;
-    const edge=Math.max(12,Math.min(w*.03,48),Math.round(launcher.getBoundingClientRect().width-width));
+    const edge=Math.max(12,Math.min(w*.03,48));
     const right=w-edge-width;
     const safeGap=h-(viewport?.height??h)-(viewport?.offsetTop??0);
     const usesStack=box && box.right>right && box.top<h-safeGap;
@@ -115,8 +190,8 @@ function mount(){
       const dockClear=!box || box.left>=edge+width || h-offset<=box.top;
       if(dockClear && !isBlocked(edge,offset)){lift=offset;left=true;break;}
     }
-    launcher.style.setProperty('--advisor-lift',lift+'px');
-    launcher.toggleAttribute('data-advisor-left',left);
+    bubble.style.setProperty('--advisor-lift',lift+'px');
+    bubble.toggleAttribute('data-advisor-left',left);
     document.documentElement.classList.toggle('advisor-stack',Boolean(usesStack));
     if(performance.now()<repositionUntil)queueLayout();
   }
@@ -126,7 +201,7 @@ function mount(){
   function viewportSize(){
     const height=viewport?.height??innerHeight;
     const keepNewest=chat.open && (document.activeElement===input || log.scrollHeight-log.scrollTop-log.clientHeight<30);
-    for(const dialog of [chat,about,basket]){
+    for(const dialog of [chat,about,basket,checkout]){
       dialog.style.setProperty('--advisor-vh',height+'px');
       dialog.style.setProperty('--advisor-offset',(viewport?.offsetTop??0)+'px');
     }
@@ -146,10 +221,12 @@ function mount(){
     }
   });
   const targets=new ResizeObserver(queueLayout);
-  targets.observe(launcher);
+  targets.observe(bubble);
   if(dock)targets.observe(dock);
   document.addEventListener('input',queueLayout,{passive:true});
   viewportSize();
+  syncBubble();
+  window.addEventListener('pageshow',syncBubble);
 
   function dismiss(dialog,after){
     if(!dialog.open || closers.has(dialog))return;
@@ -275,8 +352,9 @@ function mount(){
   function closeMenu(){
     document.querySelector('[data-burger][aria-expanded=true]')?.click();
   }
-  function openChat(){
+  function openChat(event){
     if(chat.open)return;
+    chatOpener=event?.currentTarget??headerLaunch;
     closeMenu();
     viewportSize();
     chat.showModal();
@@ -293,7 +371,10 @@ function mount(){
     focusAfter(about,closeAbout);
   }
   launcher.addEventListener('click',openChat);
-  chat.addEventListener('close',()=>launcher.focus({preventScroll:true}));
+  headerLaunch.addEventListener('click',openChat);
+  chat.addEventListener('close',()=>{
+    (chatOpener===launcher && !bubble.hidden?launcher:headerLaunch).focus({preventScroll:true});
+  });
   closeChat.addEventListener('click',()=>dismiss(chat));
   aboutLink.addEventListener('click',()=>openAbout(aboutLink));
   const insideAbout=chat.querySelector('[data-advisor-about]');
@@ -324,6 +405,7 @@ function mount(){
     basket.querySelector('.advisor-total').textContent=rows.length && summary.missing===rows.length?'Do uzupełnienia':pln(summary.total);
     basket.querySelector('.advisor-terms').textContent=rows.length?summary.terms:'';
     copy.disabled=!rows.length;
+    checkoutNext.disabled=!rows.length;
     for(const [data,container] of [[cart.rows,itemList],[cart.optional,extraList]]){
       for(const tr of container.children){
         const row=data.find(value=>value.code===tr.dataset.code);
@@ -420,20 +502,56 @@ function mount(){
     itemList.replaceChildren(...cart.rows.map(row=>addBasketRow(row)));
     extraList.replaceChildren(...cart.optional.map(row=>addBasketRow(row,true)));
     extraField.hidden=!cart.optional.length;
-    method.querySelector(`[value="${cart.fulfillment}"]`).checked=true;
     refreshBasket();
     viewportSize();
     basket.showModal();
     focusAfter(basket,basket.querySelector('[data-basket-close]'));
   }
 
-  method.addEventListener('change',event=>{
-    cart.fulfillment=event.target.value;
-    refreshBasket();
-  });
   basket.querySelector('[data-basket-close]').addEventListener('click',()=>basket.close());
   basket.addEventListener('click',event=>{if(event.target===basket)basket.close();});
   basket.addEventListener('close',()=>focusAfter(chat,cartTrigger));
+  function refreshCheckout(){
+    const summary=checkoutSummary(chosenRows(),cart.fulfillment,cart.payment);
+    checkout.querySelector('[data-checkout-delivery-label]').textContent=summary.delivery.label;
+    checkout.querySelector('[data-checkout-materials]').textContent=summary.missing?'Suma częściowa: '+pln(summary.materials):pln(summary.materials);
+    checkout.querySelector('[data-checkout-delivery]').textContent=pln(summary.delivery.cents/100);
+    checkout.querySelector('[data-checkout-total]').textContent=summary.total===null?'Do uzupełnienia':pln(summary.total);
+    checkout.querySelector('[data-checkout-missing]').hidden=!summary.missing;
+    checkoutPay.disabled=!summary.ready;
+    return summary;
+  }
+
+  checkoutNext.addEventListener('click',()=>{
+    checkoutForm.hidden=false;
+    confirmation.hidden=true;
+    for(const option of checkoutForm.elements.fulfillment)option.checked=option.value===cart.fulfillment;
+    for(const option of checkoutForm.elements.payment)option.checked=option.value===cart.payment;
+    refreshCheckout();
+    viewportSize();
+    checkout.showModal();
+    focusAfter(checkout,checkoutForm.querySelector('[name="fulfillment"]:checked'));
+  });
+  checkoutForm.addEventListener('change',event=>{
+    if(event.target.name==='fulfillment'){
+      cart.fulfillment=event.target.value;
+      refreshBasket();
+    }else if(event.target.name==='payment')cart.payment=event.target.value;
+    refreshCheckout();
+  });
+  checkoutForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    const summary=refreshCheckout();
+    if(!summary.ready)return;
+    confirmation.querySelector('[data-checkout-confirmed-summary]').textContent='Kwota demo: '+pln(summary.total)+' · '+summary.delivery.label+' · '+summary.paymentLabel;
+    checkoutForm.hidden=true;
+    confirmation.hidden=false;
+    confirmation.querySelector('h3').focus();
+  });
+  checkout.addEventListener('click',event=>{
+    if(event.target===checkout || event.target.closest('[data-checkout-back]'))checkout.close();
+  });
+  checkout.addEventListener('close',()=>focusAfter(basket,checkoutNext));
   copy.addEventListener('click',async ()=>{
     const summary=refreshBasket();
     const text=basketRecap(summary,cart.fulfillment);
