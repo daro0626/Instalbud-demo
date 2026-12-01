@@ -1,8 +1,8 @@
-import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.4';
-import { PRICE_DATE } from './catalog-data.mjs?v=2.4';
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.5';
+import { PRICE_DATE } from './catalog-data.mjs?v=2.5';
 
-import { demoProducts } from './demo-stock.mjs?v=2.4';
-import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.4';
+import { demoProducts } from './demo-stock.mjs?v=2.5';
+import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.5';
 
 const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
 const select = (id, label, options, when) => ({ id, label, options, when });
@@ -291,7 +291,7 @@ function mount(owner) {
     button.disabled=true;
     message.textContent='Przygotowuję kosztorys…';
     try {
-      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.4');
+      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.5');
       const file=await makeEstimate(snapshot);
       if (revision!==pdfRevision) return;
       pdfUrl=URL.createObjectURL(file);

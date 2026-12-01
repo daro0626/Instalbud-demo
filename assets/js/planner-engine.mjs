@@ -1,4 +1,4 @@
-import { demoPaint } from './demo-stock.mjs?v=2.4';
+import { demoPaint } from './demo-stock.mjs?v=2.5';
 
 export const SYSTEMS = {
   glue: { name: 'W611 · suchy tynk na kleju', faces: 1, layers: 1, spacings: [], profiles: false },
