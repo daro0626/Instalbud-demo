@@ -1,3 +1,5 @@
+import { demoPaint } from './demo-stock.mjs?v=2.3';
+
 export const SYSTEMS = {
   glue: { name: 'W611 · suchy tynk na kleju', faces: 1, layers: 1, spacings: [], profiles: false },
   lining: { name: 'W623 · przedścianka CD 60/27', faces: 1, layers: 1, spacings: [0.6, 0.4], profiles: true },
@@ -21,6 +23,7 @@ export const ROOFS = {
 export const PAINTS = {
   akrylit: { label: 'Dekoral Akrylit W · biała 10 l', pack: 10, capacity: 14, scope: 'Wewnętrzna · katalogowo do 14 m²/l na warstwę' },
   indeko: { label: 'Caparol Indeko-plus · biała 12,5 l', pack: 12.5, capacity: 8, scope: 'Wewnętrzna · około 125 ml/m² na warstwę na gładkim podłożu' },
+  [demoPaint.code]: demoPaint,
 };
 
 export const titles = {
@@ -32,19 +35,24 @@ export const defaults = {
   floor: { method: 'dimensions', area: 20, skirting: 0, packageMode: 'catalog', packageSize: 2.22, product: 'laminate', length: 5, width: 4, direction: 'long', doors: 0.9, reserve: 8, heated: 'no', damp: 'no' },
   facade: { packageMode: 'catalog', packageSize: 2, perimeter: 36, height: 5.2, openings: 22, returns: 3, corners: 14, reserve: 6, eps: 'eps15', fixings: 6 },
   roof: { shape: 'gable', product: 't18', length: 8.4, width: 6.4, overhang: 0.3, vergeMode: 'same', verge: .3, method: 'angle', angle: 30, rise: 1.8, reserve: 8 },
-  paint: { packageMode: 'catalog', packageSize: 10, product: 'akrylit', method: 'area', area: 48, length: 5, width: 4, height: 2.6, openings: 4, ceiling: 'no', coats: 2, coverage: 14, reserve: 8, primer: 'yes' },
+  paint: { packageMode: 'catalog', packageSize: 10, product: 'akrylit', method: 'area', liters: 20, area: 48, length: 5, width: 4, height: 2.6, openings: 4, ceiling: 'no', coats: 2, coverage: 14, reserve: 8, primer: 'yes' },
 };
 
 const EPS = 1e-8;
 export const ceil = quantity => Math.ceil(Math.max(0, quantity - EPS));
 export const decimal = (n, digits = 2) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: digits }).format(n);
-export const pln = n => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(n);
+const money = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', useGrouping:false });
+export const pln = n => money.format(n).replace(/\d+(?=,)/, integer => integer.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'));
 const required = (v, min, max, label) => {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new RangeError(`${label}: wpisz wartość od ${decimal(min)} do ${decimal(max)}.`);
   return v;
 };
 const pack = (code, requirement, cap = 1, unit = 'szt.') => ({ code, requirement, quantity: ceil(requirement / cap), capacity: cap, unit });
 const exact = (code, requirement, unit) => ({ code, requirement, quantity: Math.ceil(requirement * 100 - EPS) / 100, capacity: 1, unit });
+export const purchaseRow = (code, requirement, capacity = 1, unit = 'szt.') =>
+  unit === 'm²' && capacity === 0 ? exact(code, requirement, unit) : pack(code, requirement, capacity, unit);
+export const facadeFinishUse = { ct16:.35, ct74:2.5 };
+
 const materialPack = (v, code, requirement, cap, unit, label, min, max) => {
   if (v.packageMode !== 'custom') return pack(code, requirement, cap, unit);
   const capacity = required(v.packageSize, min, max, 'Wielkość opakowania');
@@ -186,7 +194,7 @@ function facade(v) {
   const rows = [
     materialPack(v, v.eps, withReserve(v, net), capacity, 'm²', 'Płyty EPS · opakowanie z etykiety', .1, 10), pack('ct83', withReserve(v, net * 5), 25, 'kg'),
     pack('ct85', withReserve(v, finishing * 4), 25, 'kg'), pack('mesh', withReserve(v, finishing * 1.1), 55, 'm²'),
-    pack('ct16', withReserve(v, finishing * .35), 15, 'kg'), pack('ct74', withReserve(v, finishing * 2.5), 25, 'kg'),
+    pack('ct16', withReserve(v, finishing * facadeFinishUse.ct16), 15, 'kg'), pack('ct74', withReserve(v, finishing * facadeFinishUse.ct74), 25, 'kg'),
     pack('facadepin', withReserve(v, net * fixings), 100), pack('starter', withReserve(v, perimeter), 2, 'm'),
     pack('corner', withReserve(v, corners), 2.5, 'm'),
   ];
@@ -248,6 +256,13 @@ function roof(v) {
 function paint(v) {
   const chosen = PAINTS[v.product];
   if (!chosen) throw new RangeError('Wybierz farbę.');
+  if (v.method === 'liters') {
+    const liters = required(v.liters, .1, 2000, 'Ilość farby');
+    const row = materialPack(v, v.product, withReserve(v, liters), chosen.pack, 'l', 'Farba · opakowanie z etykiety', .1, 25);
+    return result([row], [['Potrzebna ilość', liters, 'l'], ['Litry z zapasem', row.requirement, 'l'], ['Do zakupu', row.quantity, 'opak.']],
+      'Ilość podano bezpośrednio w litrach. Opakowania zaokrąglono w górę. ' + chosen.scope + '.',
+      { kind:'paint-volume', liters, packs:row.quantity, capacity:row.capacity });
+  }
   let area = v.area;
   if (v.method === 'room') {
     const length = required(v.length, 1, 40, 'Długość');

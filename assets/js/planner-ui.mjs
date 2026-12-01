@@ -1,5 +1,8 @@
-import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.2';
-import { PRODUCTS, marketPrice, PRICE_DATE } from './catalog-data.mjs';
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.3';
+import { PRICE_DATE } from './catalog-data.mjs?v=2.3';
+
+import { demoProducts } from './demo-stock.mjs?v=2.3';
+import { product, material, needLabel, purchaseLabel, priceUnit, unitPrice } from './material-labels.mjs?v=2.3';
 
 const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
 const select = (id, label, options, when) => ({ id, label, options, when });
@@ -11,7 +14,7 @@ const floorDimensions = v => v.method !== 'area';
 const customPack = v => v.packageMode === 'custom';
 const packageMode = select('packageMode','Wielkość opakowania',[['catalog','Według wybranego przykładu'],['custom','Wpiszę dane z etykiety']]);
 const packageSize = (max, unit) => number('packageSize','Ilość w opakowaniu',.1,max,unit === 'l' ? .05 : .001,unit,'Przepisz wartość z etykiety. Cenę tego opakowania wpisz w tabeli.',customPack);
-const merchandise = row => row.custom ?? PRODUCTS[row.code];
+const merchandise = row => material(row.code,row.custom);
 
 const fields = {
   gk: [
@@ -57,17 +60,18 @@ const fields = {
     number('rise','Pionowy wznios połaci',.1,12,.01,'m','Wysokość od poziomu okapu do górnej krawędzi połaci.',v=>v.method==='rise'),
   ],
   paint: [
-    select('product','Farba do wnętrz',labelOptions(PAINTS)),
-    select('method','Pomiar powierzchni',[['area','Znam łączną powierzchnię'],['room','Oblicz z wymiarów pokoju']]),
-    number('area','Powierzchnia do malowania',.5,2000,.1,'m²','Po odjęciu okien i drzwi.',v=>!forRoom(v)),
+    select('product','Farba',labelOptions(PAINTS)),
+    select('method','Pomiar powierzchni',[['area','Znam łączną powierzchnię'],['room','Oblicz z wymiarów pokoju'],['liters','Znam potrzebną liczbę litrów']]),
+    number('area','Powierzchnia do malowania',.5,2000,.1,'m²','Po odjęciu okien i drzwi.',v=>v.method==='area'),
+    number('liters','Potrzebna ilość farby',.1,2000,.1,'l','Podaj ilość przed zapasem.',v=>v.method==='liters'),
     number('length','Długość pokoju',1,40,.01,'m','',forRoom), number('width','Szerokość pokoju',1,40,.01,'m','',forRoom),
     number('height','Wysokość pokoju',1.8,10,.01,'m','',forRoom),
     number('openings','Suma pól okien i drzwi',0,200,.1,'m²','',forRoom),
     select('ceiling','Uwzględnij sufit',yesNo,forRoom),
-    number('coats','Liczba warstw',1,4,1,'warstwy'),
-    number('coverage','Wydajność na warstwę',3,18,.1,'m²/l','Domyślnie według danych producenta. Wpisz wynik próby na swoim podłożu.'),
+    number('coats','Liczba warstw',1,4,1,'warstwy','',v=>v.method!=='liters'),
+    number('coverage','Wydajność na warstwę',3,18,.1,'m²/l','Domyślnie według danych producenta. Wpisz wynik próby na swoim podłożu.',v=>v.method!=='liters'),
     packageMode, packageSize(25,'l'),
-    select('primer','Dodaj grunt',yesNo),
+    select('primer','Dodaj grunt',yesNo,v=>v.method!=='liters'),
   ],
 };
 const reserveField = number('reserve','Zapas materiału',0,30,1,'%','Uwzględnij docinki, odpad i warunki montażu.');
@@ -87,11 +91,19 @@ function mount(owner) {
   const output = owner.querySelector('.planner-result');
   const status = owner.querySelector('.planner-live');
   const key = 'ib-v2-plan-' + type;
-  let values = { ...defaults[type], ...(type === 'gk' ? { openings: [] } : {}), ...load(key) };
+  const handoff = new URLSearchParams(location.search).has('doradca') ? load('ib-v23-handoff-'+type) : null;
+  let values = { ...defaults[type], ...(type === 'gk' ? { openings: [] } : {}), ...(handoff?.values ?? load(key)) };
+  if (handoff) {
+    values.advisorColor=handoff.color ?? null;
+    values.advisorSource=true;
+    try{sessionStorage.removeItem('ib-v23-handoff-'+type);}catch { /* Optional. */ }
+  }
+  let paintColor = values.advisorColor ?? null;
+  let advisorPreset = Boolean(values.advisorSource);
   let prices = load('ib-v2-prices') || {};
   let plan, pdfUrl;
   let pdfRevision = 0;
-  const valueFor = code => Object.hasOwn(prices,code) ? prices[code] : marketPrice(code);
+  const valueFor = code => unitPrice(code,prices);
 
   function control(field, inputValue, suffix = '') {
     const id = 'p-' + field.id + suffix;
@@ -140,6 +152,8 @@ function mount(owner) {
       if (['method','shape','packageMode','vergeMode'].includes(id)) buildControls(input.id);
       if (id==='product' && type==='paint') {
         values.coverage=PAINTS[values.product].capacity;
+        paintColor=null;
+        values.advisorColor=null;
         buildControls(input.id);
       }
     } else {
@@ -161,6 +175,8 @@ function mount(owner) {
       values.openings.push({width: .9,height:Math.min(2.05,values.height-.1),x: Math.min(values.length-.2,.6+values.openings.length*1.1),y:0});
     } else if (button.hasAttribute('data-reset')) {
       values={...defaults[type],...(type==='gk'?{openings:[]}: {})};
+      paintColor=null;
+      advisorPreset=false;
     } else return;
     buildControls(index!==undefined || button.hasAttribute('data-add') ? 'p-width-'+(values.openings.length-1) : 'p-'+fields[type][0].id);
     update();
@@ -168,10 +184,12 @@ function mount(owner) {
 
   function costTable(rows) {
     const { items }=cost(rows,valueFor);
-    return `<table class="basket"><caption>Lista zakupów · ceny brutto w PLN</caption><thead><tr><th scope="col">Materiał i opakowanie</th><th scope="col">Potrzeba</th><th scope="col">Kup</th><th scope="col">Cena brutto</th><th scope="col">Wartość</th></tr></thead><tbody>${items.map(row=>{
+    return `<table class="basket"><caption>Lista zakupów · ceny brutto w PLN</caption><thead><tr><th scope="col">Materiał i opakowanie</th><th scope="col">Potrzeba</th><th scope="col">Kup</th><th scope="col">Cena jednostkowa brutto</th><th scope="col">Wartość</th></tr></thead><tbody>${items.map(row=>{
       const item=merchandise(row);
-      const name=row.custom ? html(item.name) : `<a href="katalog.html#${row.code}">${html(item.name)}</a>`;
-      return `<tr data-row="${row.code}"><th scope="row">${name}<small>${html(item.pack)}</small></th><td data-label="Potrzeba">${decimal(row.requirement)} ${row.unit}</td><td data-label="Kup"><strong>${decimal(row.quantity)}</strong></td><td data-label="Cena brutto"><input type="number" inputmode="decimal" min="0" max="100000" step=".01" data-price="${html(row.priceKey ?? row.code)}" aria-label="Cena brutto · ${html(item.name)}" value="${row.price??''}" placeholder="—"></td><td data-label="Wartość" class="row-total">${row.value===null?'—':pln(row.value)}</td></tr>`;
+      const name=product(row.code) && !demoProducts[row.code] ? `<a href="katalog.html#${row.code}">${html(item.title)}</a>` : html(item.title);
+      const unit=priceUnit(item.units);
+      const color=paintColor && row.code===values.product && type==='paint' ? ' · '+paintColor : '';
+      return `<tr data-row="${row.code}"><th scope="row">${name}<small>${html(item.detail+color)}</small></th><td data-label="Potrzeba">${needLabel(row)}</td><td data-label="Kup"><strong>${purchaseLabel(row.quantity,item.units)}</strong></td><td data-label="Cena jednostkowa"><input type="number" inputmode="decimal" min="0" max="100000" step=".01" data-price="${html(row.priceKey ?? row.code)}" aria-label="Cena ${unit} brutto · ${html(item.title)}" value="${row.price??''}" placeholder="—"><small class="price-unit">${unit}${demoProducts[row.code]?' · demo':''}</small></td><td data-label="Wartość" class="row-total">${row.value===null?'—':pln(row.value)}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
@@ -220,11 +238,11 @@ function mount(owner) {
       return;
     }
     const compare=plan.comparisons ? `<div class="comparison"><h3>Porównanie podłóg w tym samym pomieszczeniu</h3><ul>${plan.comparisons.map((v,i)=>`<li data-compare="${i}"${v.selected?' class="chosen"':''}><span>${html(v.name)}${v.selected?' · wybrano':''}</span><strong class="comparison-cost"></strong></li>`).join('')}</ul></div>` : '';
-    output.innerHTML=`<div class="planner-metrics">${plan.metrics.map(([label,value,unit])=>`<div><span>${html(label)}</span><strong>${decimal(value)} ${unit}</strong></div>`).join('')}</div>
+    output.innerHTML=`${advisorPreset?'<p class="planner-prefill">Dane uzupełnione przez Doradcę INSTALBUD.</p>':''}<div class="planner-metrics">${plan.metrics.map(([label,value,unit])=>`<div><span>${html(label)}</span><strong>${decimal(value)} ${unit}</strong></div>`).join('')}</div>
       <figure class="scheme">${draw(plan.diagram)}<figcaption>Schemat wymiarów i układu materiału. ${html(plan.note)}</figcaption></figure>
       ${costTable(plan.rows)}<div class="planner-total"><div><span class="sum-label"></span><strong class="sum-value"></strong></div><div class="row"><button class="btn btn-main btn-sm" type="button" data-pdf>Pobierz kosztorys PDF</button><a class="btn btn-line btn-sm" href="kontakt.html#zapytanie" data-share>Dołącz do zapytania demo</a></div></div>
       <div class="planner-export"><button class="link-btn" type="button" data-csv>Eksportuj dane CSV</button><a href="#" data-pdf-open target="_blank" rel="noopener" hidden>Otwórz PDF</a><p class="fine" data-pdf-status role="status"></p></div>
-      <p class="fine">Przykładowe ceny rynkowe brutto · ${PRICE_DATE} · bez dostawy i robocizny. O cenę w INSTALBUD zapytaj skład. Puste pole uzupełnij ceną z wybranej oferty. <a href="katalog.html#metoda">Źródła cen i jednostki</a></p>${compare}`;
+      <p class="fine">${type==='paint' && values.product==='demo-ceresit'?'Fikcyjna cena demo za wiadro farby Ceresit. Pozostałe ceny są orientacyjne.':'Orientacyjne ceny brutto · '+PRICE_DATE+'. O wycenę zamówienia zapytaj skład.'} Robocizna i dostawa są wyceniane osobno. Puste pole uzupełnij wybraną ceną. <a href="katalog.html#metoda">Źródła cen i jednostki</a></p>${compare}`;
     refreshTotals();
   }
 
@@ -250,6 +268,7 @@ function mount(owner) {
     if (type==='gk') values.openings.forEach((item,index)=>{
       settings.push([`Otwór ${index+1}`,`${decimal(item.width)} × ${decimal(item.height)} m · od lewej ${decimal(item.x)} m · od podłogi ${decimal(item.y)} m`]);
     });
+    if (type==='paint' && paintColor) settings.push(['Kolor z rozmowy',paintColor+' · demo']);
     return settings;
   }
 
@@ -263,15 +282,15 @@ function mount(owner) {
     }
     const revision=++pdfRevision;
     const snapshot={
-      title:titles[type], variant:document.body.className.match(/\bv-([a-e])\b/)?.[1],
-      summary:cost(plan.rows,valueFor), settings:settingsForPdf(), metrics:plan.metrics, note:plan.note,
+      type, title:titles[type], variant:document.body.className.match(/\bv-([a-e])\b/)?.[1],
+      summary:cost(plan.rows,valueFor), settings:settingsForPdf(), metrics:plan.metrics, note:plan.note, hasDemo:plan.rows.some(row=>demoProducts[row.code]),
       diagram:output.querySelector('.scheme svg')?.cloneNode(true),
     };
     snapshot.summary.items=snapshot.summary.items.map(row=>({...row,...merchandise(row)}));
     button.disabled=true;
     message.textContent='Przygotowuję kosztorys…';
     try {
-      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.2');
+      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.3');
       const file=await makeEstimate(snapshot);
       if (revision!==pdfRevision) return;
       pdfUrl=URL.createObjectURL(file);
@@ -298,10 +317,10 @@ function mount(owner) {
       } catch { /* Optional. */ }
     }
     if (!event.target.closest('[data-csv]')) return;
-    const lines=[['Materiał','Opakowanie','Ilość do zakupu','Cena brutto PLN','Wartość PLN']];
+    const lines=[['Materiał','Produkt i opakowanie','Ilość do zakupu','Cena jednostkowa brutto PLN','Wartość PLN']];
     for (const row of cost(plan.rows,valueFor).items) {
       const p=merchandise(row);
-      lines.push([p.name,p.pack,decimal(row.quantity),row.price===null?'':decimal(row.price),row.value===null?'':decimal(row.value)]);
+      lines.push([p.title,p.detail,decimal(row.quantity),row.price===null?'':decimal(row.price),row.value===null?'':decimal(row.value)]);
     }
     const csv=lines.map(line=>line.map(field=>`"${String(field).replaceAll('"','""')}"`).join(';')).join('\r\n');
     const href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
@@ -326,7 +345,7 @@ const text=(x,y,content,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="
 const box=(x,y,w,h,cls='diag-box')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}"/>`;
 function draw(data) {
   let picture='';
-  const label={ wall:'Schemat ściany z otworami',floor:'Schemat kierunku układu podłogi',floorArea:'Powierzchnia podłogi i zapas',roof:'Przekrój i rzut dachu',facade:'Pomiar powierzchni elewacji',paint:'Powierzchnia malowania i warstwy' }[data.kind];
+  const label={ wall:'Schemat ściany z otworami',floor:'Schemat kierunku układu podłogi',floorArea:'Powierzchnia podłogi i zapas',roof:'Przekrój i rzut dachu',facade:'Pomiar powierzchni elewacji',paint:'Powierzchnia malowania i warstwy','paint-volume':'Podział ilości farby na pełne opakowania' }[data.kind];
   if (data.kind==='wall') {
     picture=box(64,42,512,190);
     for(const x of data.studs) picture+=line(64+x/data.width*512,42,64+x/data.width*512,232,'diag-stud');
@@ -358,6 +377,10 @@ function draw(data) {
   } else if(data.kind==='facade') {
     picture=box(64,52,512,180)+box(245,109,130,80,'diag-hole')+text(310,158,decimal(data.openings,1)+' m²');
     picture+=text(320,274,`Obwód ${decimal(data.width)} m · wysokość ${decimal(data.height)} m`);
+  } else if(data.kind==='paint-volume') {
+    picture=box(72,73,230,151)+box(338,73,230,151,'diag-hole');
+    picture+=text(187,121,'Potrzeba')+text(187,170,`${decimal(data.liters)} l`);
+    picture+=text(453,121,'Pełne opakowania')+text(453,170,`${data.packs} × ${decimal(data.capacity)} l`);
   } else {
     for(let i=0;i<data.coats;i++) picture+=box(80+i*35,70+i*22,300,125,'diag-layer');
     picture+=text(442,91,decimal(data.area)+' m²','start')+text(442,134,data.coats+' warstwy','start')+text(442,176,decimal(data.liters,1)+' l','start');

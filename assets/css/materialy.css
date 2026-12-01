@@ -192,3 +192,8 @@
 @media (max-width:639px) {
   .review-card .btn { max-width:100%; white-space:normal; text-align:center; line-height:1.28 }
 }
+
+.product-model,.price-unit { color:var(--ink2); font-size:.86em }
+.product-model { margin-top:-.2em; font-weight:580 }
+.basket .price-unit { display:block; font-size:.78rem; margin-top:4px }
+.planner-prefill { border-inline-start:2px solid var(--accent); padding-inline-start:12px; color:var(--ink2) }
