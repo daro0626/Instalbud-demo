@@ -1,4 +1,4 @@
-import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.1';
+import { BOARDS, SYSTEMS, FLOORS, ROOFS, PAINTS, calculate, cost, defaults, decimal, pln, titles } from './planner-engine.mjs?v=2.2';
 import { PRODUCTS, marketPrice, PRICE_DATE } from './catalog-data.mjs';
 
 const labelOptions = entries => Object.entries(entries).map(([id, value]) => [id, value.label || value.name]);
@@ -89,7 +89,8 @@ function mount(owner) {
   const key = 'ib-v2-plan-' + type;
   let values = { ...defaults[type], ...(type === 'gk' ? { openings: [] } : {}), ...load(key) };
   let prices = load('ib-v2-prices') || {};
-  let plan;
+  let plan, pdfUrl;
+  let pdfRevision = 0;
   const valueFor = code => Object.hasOwn(prices,code) ? prices[code] : marketPrice(code);
 
   function control(field, inputValue, suffix = '') {
@@ -189,7 +190,26 @@ function mount(owner) {
     return summary;
   }
 
+  function resetPdf() {
+    pdfRevision++;
+    if (pdfUrl) {
+      const stale = pdfUrl;
+      pdfUrl=undefined;
+      setTimeout(()=>URL.revokeObjectURL(stale), 1600);
+    }
+    const button=output.querySelector('[data-pdf]');
+    if (button) button.disabled=false;
+    const link=output.querySelector('[data-pdf-open]');
+    if (link) {
+      link.hidden=true;
+      link.removeAttribute('href');
+    }
+    const message=output.querySelector('[data-pdf-status]');
+    if (message) message.textContent='';
+  }
+
   function update() {
+    resetPdf();
     save(key,values);
     try { plan=calculate(type,values); }
     catch (error) {
@@ -202,7 +222,8 @@ function mount(owner) {
     const compare=plan.comparisons ? `<div class="comparison"><h3>Porównanie podłóg w tym samym pomieszczeniu</h3><ul>${plan.comparisons.map((v,i)=>`<li data-compare="${i}"${v.selected?' class="chosen"':''}><span>${html(v.name)}${v.selected?' · wybrano':''}</span><strong class="comparison-cost"></strong></li>`).join('')}</ul></div>` : '';
     output.innerHTML=`<div class="planner-metrics">${plan.metrics.map(([label,value,unit])=>`<div><span>${html(label)}</span><strong>${decimal(value)} ${unit}</strong></div>`).join('')}</div>
       <figure class="scheme">${draw(plan.diagram)}<figcaption>Schemat wymiarów i układu materiału. ${html(plan.note)}</figcaption></figure>
-      ${costTable(plan.rows)}<div class="planner-total"><div><span class="sum-label"></span><strong class="sum-value"></strong></div><div class="row"><button class="btn btn-line btn-sm" data-csv>Pobierz CSV</button><a class="btn btn-main btn-sm" href="kontakt.html#zapytanie" data-share>Dołącz wynik do zapytania demo</a></div></div>
+      ${costTable(plan.rows)}<div class="planner-total"><div><span class="sum-label"></span><strong class="sum-value"></strong></div><div class="row"><button class="btn btn-main btn-sm" type="button" data-pdf>Pobierz kosztorys PDF</button><a class="btn btn-line btn-sm" href="kontakt.html#zapytanie" data-share>Dołącz do zapytania demo</a></div></div>
+      <div class="planner-export"><button class="link-btn" type="button" data-csv>Eksportuj dane CSV</button><a href="#" data-pdf-open target="_blank" rel="noopener" hidden>Otwórz PDF</a><p class="fine" data-pdf-status role="status"></p></div>
       <p class="fine">Przykładowe ceny rynkowe brutto · ${PRICE_DATE} · bez dostawy i robocizny. O cenę w INSTALBUD zapytaj skład. Puste pole uzupełnij ceną z wybranej oferty. <a href="katalog.html#metoda">Źródła cen i jednostki</a></p>${compare}`;
     refreshTotals();
   }
@@ -213,10 +234,61 @@ function mount(owner) {
     const value=parse(input.value);
     prices[input.dataset.price]=Number.isFinite(value) && value>=0 && value<=100000 ? value : null;
     save('ib-v2-prices',prices);
+    resetPdf();
     refreshTotals();
   });
+  function settingsForPdf() {
+    const relevant = field => (!field.when || field.when(values)) &&
+      !(field.id==='vergeMode' && values.vergeMode==='custom');
+    const settings = [...fields[type],reserveField].filter(relevant).map(field=>{
+      const value=values[field.id];
+      const label=field.id==='spacing' ? decimal(value*1000)+' mm'
+        : field.options ? field.options.find(([id])=>id===value)?.[1]
+        : `${decimal(value,3)} ${field.unit}`;
+      return [field.label,label??String(value)];
+    });
+    if (type==='gk') values.openings.forEach((item,index)=>{
+      settings.push([`Otwór ${index+1}`,`${decimal(item.width)} × ${decimal(item.height)} m · od lewej ${decimal(item.x)} m · od podłogi ${decimal(item.y)} m`]);
+    });
+    return settings;
+  }
+
+  async function downloadPdf(button) {
+    const message=output.querySelector('[data-pdf-status]');
+    const link=output.querySelector('[data-pdf-open]');
+    const filename=`instalbud-kosztorys-${type}.pdf`;
+    if (pdfUrl) {
+      saveFile(pdfUrl, filename);
+      return;
+    }
+    const revision=++pdfRevision;
+    const snapshot={
+      title:titles[type], variant:document.body.className.match(/\bv-([a-e])\b/)?.[1],
+      summary:cost(plan.rows,valueFor), settings:settingsForPdf(), metrics:plan.metrics, note:plan.note,
+      diagram:output.querySelector('.scheme svg')?.cloneNode(true),
+    };
+    snapshot.summary.items=snapshot.summary.items.map(row=>({...row,...merchandise(row)}));
+    button.disabled=true;
+    message.textContent='Przygotowuję kosztorys…';
+    try {
+      const { makeEstimate }=await import('./planner-pdf.mjs?v=2.2');
+      const file=await makeEstimate(snapshot);
+      if (revision!==pdfRevision) return;
+      pdfUrl=URL.createObjectURL(file);
+      link.href=pdfUrl;
+      link.hidden=false;
+      message.textContent='Kosztorys jest gotowy.';
+      saveFile(pdfUrl,filename);
+    } catch (error) {
+      if (revision===pdfRevision) message.textContent='Nie udało się przygotować PDF. Spróbuj ponownie.';
+      console.error(error);
+    } finally { if (revision===pdfRevision) button.disabled=false; }
+  }
+
   output.addEventListener('click',event=>{
     if (!plan) return;
+    const pdfButton=event.target.closest('[data-pdf]');
+    if (pdfButton) { void downloadPdf(pdfButton); return; }
     if (event.target.closest('[data-share]')) {
       const summary=cost(plan.rows,valueFor);
       const text=plan.metrics.map(([label,value,unit])=>`${label}: ${decimal(value)} ${unit}`).join(', ');
@@ -233,12 +305,20 @@ function mount(owner) {
     }
     const csv=lines.map(line=>line.map(field=>`"${String(field).replaceAll('"','""')}"`).join(';')).join('\r\n');
     const href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
-    const link=document.createElement('a');
-    link.href=href; link.download=`instalbud-${type}-demo.csv`; link.click();
+    saveFile(href,`instalbud-${type}-demo.csv`);
     setTimeout(()=>URL.revokeObjectURL(href),1500);
   });
   buildControls();
   update();
+}
+
+function saveFile(href,filename) {
+  const link=document.createElement('a');
+  link.href=href;
+  link.download=filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
 const line=(x,y,x2,y2,cls='diag-line')=>`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" class="${cls}"/>`;
