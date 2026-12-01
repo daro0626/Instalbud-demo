@@ -74,7 +74,7 @@ test('Jednostki, kategorie, zmiany tematu i pytania informacyjne', ()=>{
     ['jaki adres?','kontakt.html'],['o której otwieracie?','kontakt.html'],['potrzebuję HDS','usluga-transport.html'],
     ['czy dowozicie do domu?','usluga-transport.html'],['promocje','promocje.html'],['wycena z projektu','usluga-wycena.html'],
   ]) assert.equal(respond(null,text).links?.[0][1],route,text);
-  assert.match(respond(null,'Jaka jutro pogoda?').text,/20 litrów farby/);
+  assert.match(respond(null,'Jaka jutro pogoda?').text,/Jakiego materiału szukasz/);
   const edited=respond(null,'farba Dekoral 20 litrów',{akrylit:94});
   assert.equal(edited.quote.rows[0].value,188);
   assert.equal(basketSummary(edited.quote.rows,'pickup').total,188);
@@ -205,4 +205,56 @@ test('Koszyk pusty, brak ceny i nieznana płatność blokują potwierdzenie', ()
     assert.equal(checkout.paymentLabel,null);
     assert.equal(checkout.ready,false);
   }
+});
+
+test('Wszystkie produkty katalogu mają odpowiedź z właściwą jednostką i ceną lub informacją o braku ceny', () => {
+  for(const [code,item] of Object.entries(PRODUCTS)){
+    const answer=respond(null,`Ile kosztuje ${item.name}?`);
+    assert.equal(answer.state.sku,code,item.name);
+    assert(answer.text.includes(item.pack),item.name);
+    const price=marketPrice(code);
+    assert(answer.text.includes(price==null?'brak ceny w demo':pln(price)),item.name);
+    assert(answer.links.some(([,href])=>href===`katalog.html#${code}`));
+    assert.equal(answer.quote,undefined);
+  }
+});
+
+test('Doradca rozumie odmiany w ośmiu grupach katalogu i zachowuje wybór między pytaniami', () => {
+  for(const [question,expected] of [
+    ['Potrzebuję taśmy do spoin płyt G-K','tape'],
+    ['Ile kosztuje metr kwadratowy blachy trapezowej?','t18'],
+    ['Jaka cena mebrany dachowej?','membrane'],
+    ['Macie styropianu na fasadę, 10 cm?','eps10'],
+    ['Jaka jest cena podkładu pod winyle?','underSpc'],
+    ['Czy macie grunt kwarcowy?','ct16'],
+    ['Potrzebuję wełny na poddasze','unimata'],
+    ['Ile za pacę?','motive'],
+    ['Szukam obrzeży do kostki','bruk'],
+  ]){
+    const answer=respond(null,question);
+    assert(answer.state.catalog?.includes(expected),question+' → '+answer.text);
+  }
+  const starter=respond(null,'Ile za rolkę membrany dachowej?');
+  const more=respond(starter.state,'A dwie rolki?');
+  assert.equal(more.quote.rows[0].code,'membrane');
+  assert.equal(more.quote.rows[0].quantity,2);
+  assert.equal(more.quote.rows[0].value,marketPrice('membrane')*2);
+  const unit=respond(more.state,'A cena za 1 rolkę?');
+  assert.equal(unit.quote,undefined);
+  assert(unit.text.includes(pln(marketPrice('membrane'))));
+  const other=respond(unit.state,'A CT 325?');
+  assert.equal(other.state.sku,'mesh');
+  assert(other.text.includes(pln(marketPrice('mesh'))));
+});
+
+test('Klej do płytek nie dziedziczy ceny z innej kategorii. Odpowiedź prowadzi do wyceny', () => {
+  const unrelated=respond(null,'Potrzebuję farby Ceresit na 20 l');
+  for(const question of ['Chciałbym klej do płytek','Ile kosztuje klej do płytek ?', 'Ile za zaprawę do gresu?','Macie klaj do kafelków?']){
+    const answer=respond(unrelated.state,question);
+    assert.match(answer.text,/nie mam potwierdzonej ceny/);
+    assert.equal(answer.quote,undefined);
+    assert.deepEqual(answer.links,[['Zapytaj skład o wycenę','kontakt.html#zapytanie']]);
+    assert.match(respond(answer.state,'Na zewnątrz').text,/rodzaj i format płytek/);
+  }
+  assert.equal(respond(null,'Ile kosztuje klej do płyt G-K?').state.sku,'perlfix');
 });

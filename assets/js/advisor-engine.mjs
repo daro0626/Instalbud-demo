@@ -1,6 +1,7 @@
-import { calculate, cost, defaults, PAINTS, FLOORS, decimal, pln, purchaseRow, facadeFinishUse } from './planner-engine.mjs?v=2.5';
-import { demoPaint, demoProducts, demoColors, demoFulfillment, demoDelivery, demoPaymentMethods } from './demo-stock.mjs?v=2.5';
-import { product, material, purchaseLabel, priceUnit, needLabel, unitPrice } from './material-labels.mjs?v=2.5';
+import { catalogMatch, exactProduct, isTileAdhesive, categoryProducts, families } from './advisor-catalog.mjs?v=2.6';
+import { calculate, cost, defaults, PAINTS, FLOORS, decimal, pln, purchaseRow, facadeFinishUse } from './planner-engine.mjs?v=2.6';
+import { demoPaint, demoProducts, demoColors, demoFulfillment, demoDelivery, demoPaymentMethods } from './demo-stock.mjs?v=2.6';
+import { product, material, purchaseLabel, priceUnit, needLabel, unitPrice } from './material-labels.mjs?v=2.6';
 
 export const examples = [
   'Czy mogę u was zamówić farbę Ceresit? Potrzebuję 20 litrów.',
@@ -69,7 +70,7 @@ function parse(text) {
   const weight=reading(text,'kg|kilo|kilogram(?:y|ow)?');
   const linear=reading(text,'mb|metr(?:y|ow)?\\s+biezac(?:e|ych)|m');
   const pieces=reading(text,'szt\\.?|sztuk(?:a|i|e)?');
-  const packs=reading(text,'wiadr(?:a|o|o?w)|pacz(?:ka|ki|ek|ke)|work(?:i|ow|a)|worek|rol(?:ka|ki|ek|ke)|opakowan(?:ie|ia)?|karton(?:y|ow)?|kanistr(?:y|ow)');
+  const packs=reading(text,'wiadr(?:a|o|o?w)|pacz(?:ka|ki|ek|ke)|work(?:i|ow|a)|worek|rol(?:ka|ki|ek|ke)|opakowan(?:ie|ia)?|karton(?:y|ow)?|kanistr(?:y|ow)|modul(?:y|ow)?|odcink(?:i|ow)');
   const reserve=reading(text,'%|procent(?:y|ow)?');
   const coats=reading(text,'warstw(?:a|y|e)?');
   const degrees=reading(text,'°|stop(?:ien|nie|ni)');
@@ -134,7 +135,7 @@ function catalogRows(code,p) {
   const measures={l:p.liters,kg:p.weight,'szt.':p.pieces,'m²':p.area,m:p.linear};
   if(code==='ct74' && p.area!==undefined) measures.kg=p.area*facadeFinishUse.ct74;
   if(code==='ct16' && p.area!==undefined) measures.kg=p.area*facadeFinishUse.ct16;
-  const dimension=pkg.match(/([\d.,]+)\s*(kg|m²|szt\.|l\b|m\b)/);
+  const dimension=[...pkg.matchAll(/([\d.,]+)\s*(kg|m²|szt\.|l\b|m\b)/g)].find(match=>range(measures[match[2]],.01,100000));
   if(dimension && range(measures[dimension[2]],.01,100000)) {
     return [purchaseRow(code,measures[dimension[2]],Number(dimension[1].replace(',','.')),dimension[2])];
   }
@@ -280,11 +281,54 @@ function planReply(state,getPrice) {
     askInsulation?'W przykładzie uwzględniłem wełnę. Czy ma zostać w zestawieniu?':'Chcesz zmienić zapas albo skorzystać z planera?', ['Zapas 10%','Z dostawą?']);
 }
 
+const priceQuestion = /\b(?:cen\w*|kosztuj\w*|koszt|cennik\w*|ile (?:za|placi\w*|to koszt\w*)|w jakiej cenie)\b/;
+const unitQuestion = /\b(?:cen[ayę] jednostkow\w*|za\s+(?:(?:1|jedn\w*)\s+)?(?:sztuk\w*|pacz\w*|worek|wor[ek]\w*|rolk\w*|wiadr\w*|opakowan\w*|m2|modul\w*|kanistr\w*|karton\w*))\b/;
+const purchaseMeasures = ['liters','area','weight','linear','pieces','packs','floorPieces','dim'];
+const plannerProducts = new Set(['a26','a30','h26','eps10','eps15','eps20','laminate','vinyl','wood','t18','venecja','akrylit','indeko',demoPaint.code]);
+
+function showPrices(previous, codes, getPrice, q) {
+  const productFamilies=[...new Set(codes.map(code=>product(code).family))];
+  const topic=productFamilies.length===1 ? productFamilies[0] : undefined;
+  const sku=codes.length===1 ? codes[0] : undefined;
+  const state={
+    ...(previous?.topic===topic ? previous : {topic,p:{}}),
+    sku, catalog:codes, tileAdhesive:false,
+    fulfillment:q.transport??previous?.fulfillment, color:q.color??previous?.color, room:q.room??previous?.room,
+  };
+  const names=codes.map(code=>code===demoPaint.code ? 'Farba Ceresit · fikcyjna pozycja demo' : product(code).name);
+  const items=codes.map((code,index)=>{
+    const price=getPrice(code);
+    const item=material(code);
+    return `• ${names[index]} · ${item.pack} · ${price==null?'brak ceny w demo':pln(price)+' '+priceUnit(item.units)}`;
+  });
+  const links=codes.filter(code=>Object.hasOwn(families,product(code).family) && code!==demoPaint.code)
+    .map(code=>[codes.length===1?'Produkt w katalogu':material(code).title,`katalog.html#${code}`]);
+  const hasMissing=codes.some(code=>getPrice(code)==null);
+  if(hasMissing)links.push(['Zapytaj skład o wycenę','kontakt.html#zapytanie']);
+  const advice=sku ? getPrice(sku)==null ? 'Skład potwierdzi wariant, opakowanie i aktualną cenę.' :
+    'Podaj liczbę opakowań lub potrzebną ilość, a obliczę koszt.' : 'Który produkt lub rozmiar chcesz sprawdzić?';
+  return {state, text:['Przykładowe ceny brutto w demo',...items,advice].join('\n'),links};
+}
+
+function tileAdhesiveReply(previous, text) {
+  const application=/zewnatrz|taras|balkon|zewnetrz/.test(text) ? 'zewnątrz' :
+    /wewnatrz|wnetrz|lazienk|kuchn/.test(text) ? 'wnętrza' : undefined;
+  return {
+    state:{topic:undefined,p:{},fulfillment:previous?.fulfillment,tileAdhesive:true},
+    text:'Katalog demo nie zawiera kleju do płytek, więc nie mam potwierdzonej ceny. ' +
+      (application ? `Do zapytania o klej do zastosowania ${application==='zewnątrz'?'na zewnątrz':'we wnętrzu'} przygotuj rodzaj i format płytek oraz opis podłoża.` :
+        'Czy klej ma być do wnętrza czy na zewnątrz? Do wyceny przyda się również rodzaj i format płytek.'),
+    links:[['Zapytaj skład o wycenę','kontakt.html#zapytanie']],
+    suggestions:application?[]:['Do wnętrza','Na zewnątrz'],
+  };
+}
+
 export function respond(previous,raw,prices={}) {
   const getPrice=code=>unitPrice(code,prices);
   if (containsPersonalData(raw)) return {state:previous,text:'Wpisz tylko materiał i wymiary. W demo nie podawaj adresu, telefonu, e-maila ani nazwiska.'};
   const text=normalize(raw);
-  const q=parse(text);
+  const exact=exactProduct(text,normalize);
+  const q=parse(exact ? text.replace(normalize(product(exact).name),' ') : text);
   let informational;
   if(/\bgodzin\w*|\botwart\w*|otwier\w*|\bczynne\b|o ktorej zamyk|w sobote|kiedy otw/.test(text)) informational='hours';
   else if(/\bh\s*d\s*s\b|transport\s+.*rozladun/.test(text)) informational='hds';
@@ -293,12 +337,39 @@ export function respond(previous,raw,prices={}) {
   else if(/wycen\w*.*projekt|poprosze o wycene|zrobicie wycene|jak.*wycen/.test(text)) informational='quote';
   if(informational) return {state:informational==='hds' && previous && q.transport ? {...previous,fulfillment:q.transport}:previous,...info[informational]};
 
+  const priced=priceQuestion.test(text)||unitQuestion.test(text);
+  const measured=purchaseMeasures.some(key=>q[key]!==undefined)||Object.values(q.geometry).some(value=>value!==undefined);
+  const matches=exact?[exact]:catalogMatch(text);
+  const knownPaint=q.sku===demoPaint.code && (q.topic==='paint' || (!q.topic && previous?.topic==='paint'));
+  const recognized=matches??(q.sku && (q.sku!==demoPaint.code || knownPaint)?[q.sku]:undefined);
+  if(knownPaint && !matches)q.topic='paint';
+  if(isTileAdhesive(text) || (previous?.tileAdhesive && !recognized && !q.topic &&
+    (priced || /wewnatrz|wnetrz|zewnatrz|gres|glazur|ceramik|taras|balkon|lazienk/.test(text))))return tileAdhesiveReply(previous,text);
+  if(q.sku===demoPaint.code && !q.topic && !recognized){
+    return {state:previous,text:'Ceresit to różne produkty. Chodzi o farbę, tynk czy zaprawę do styropianu?',suggestions:['Farba Ceresit 20 l','Tynk Ceresit CT 74','Klej Ceresit CT 83']};
+  }
+  if(matches?.length===1 && matches[0]!==q.sku) {
+    q.sku=matches[0];
+    q.topic=product(q.sku).family;
+  }
   const topic=q.topic ?? previous?.topic;
+  const contextual=Boolean(previous?.topic===topic && !previous?.catalog &&
+    Object.values(previous?.p??{}).some(value=>value!==undefined) &&
+    (q.system || /^(?:a |bez |brak |nie |tylko |kompletn|cal[aey] |zestaw na)/.test(text)));
+  const candidates=recognized??(q.topic?categoryProducts[q.topic]:undefined)??(priced?
+    previous?.catalog??(previous?.sku?[previous.sku]:categoryProducts[topic]):undefined);
+  if(candidates && (unitQuestion.test(text) || (!measured && (priced || !contextual)))){
+    return showPrices(previous,candidates,getPrice,q);
+  }
+  if(!recognized && !q.topic && previous?.catalog?.length>1 && measured &&
+    !(previous.catalog===categoryProducts[topic] && (q.area!==undefined || q.dim || q.liters!==undefined))){
+    return {state:previous,text:'Który produkt z listy mam policzyć? Podaj jego nazwę i tę samą ilość.',
+      suggestions:previous.catalog.map(code=>product(code).name)};
+  }
   if (!topic) {
     if(q.transport) return {state:previous,...info.fulfillment};
-    if(q.sku===demoPaint.code) return {state:previous,text:'Ceresit to różne produkty. Chodzi o farbę, tynk czy zaprawę do styropianu?',suggestions:['Farba Ceresit 20 l','Tynk Ceresit CT 74','Klej Ceresit CT 83']};
     if(/wycen\w*|kosztorys/.test(text)) return {state:previous,...info.quote};
-    return {state:previous,text:'W czym mogę pomóc? Wpisz materiał i ilość, np. 20 litrów farby albo panele na 24 m². Mogę też podpowiedzieć, jak zapytać o dostawę i wycenę.',suggestions:examples};
+    return {state:previous,text:'Jakiego materiału szukasz? Podaj nazwę lub zastosowanie, np. farba do salonu albo wkręty do płyt G-K. Możesz też podać wymiary, jeśli potrzebujesz kosztorysu.',suggestions:examples};
   }
   const continuing=previous?.topic===topic;
   const state={topic,p:{...(continuing?previous.p:{})},sku:continuing?previous.sku:undefined,color:continuing?previous.color:undefined,
@@ -356,8 +427,20 @@ export function respond(previous,raw,prices={}) {
 
   const useful=q.topic || Object.entries(q).some(([key,value])=>key!=='geometry' && value!==undefined && value!==false) ||
     suppliedDimensions || bareLength!==undefined || (yesNo && awaiting) || p.floorChoice!==previous?.p?.floorChoice || /cena|ile koszt|jakie opak|porownaj|zapas/.test(text);
-  if(!useful) return prompt(state,'Możesz odpowiedzieć na poprzednie pytanie albo zmienić materiał, ilość czy sposób odbioru.',[],awaiting);
+  if(!useful) {
+    const subject=state.sku ? material(state.sku).title : families[topic];
+    return prompt(state,`Czy chodzi nadal o temat „${subject}”, czy mam sprawdzić inny materiał? Podaj nazwę, potrzebną ilość lub zastosowanie.`,[],awaiting);
+  }
   try{
+    if(state.sku && !plannerProducts.has(state.sku) && !['ct16','ct74'].includes(state.sku)) {
+      const item=product(state.sku);
+      if(getPrice(state.sku)==null)return showPrices(state,[state.sku],getPrice,q);
+      const rows=catalogRows(state.sku,p);
+      if(rows.length)return estimate(getPrice,state,rows,null,item.details,'Możesz zmienić ilość albo otworzyć dane produktu.');
+      if(!['ct83','ct85','perlfix','joint','grunt','wool75'].includes(state.sku)){
+        return showPrices(state,[state.sku],getPrice,q);
+      }
+    }
     if(state.sku==='t18' && q.area!==undefined && !p.dim) {
       const rows=catalogRows(state.sku,p);
       return estimate(getPrice,state,rows,null,'Blachę T18 rozlicza się za m² całkowitej powierzchni arkusza.','Do pełnego zestawienia podaj wymiary i kąt dachu.');
