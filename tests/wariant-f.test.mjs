@@ -1,0 +1,97 @@
+// Testy statyczne wariantu F (prototyp). Testy przeglądarkowe: f/src/odbior_f.py.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+
+const root = new URL('..', import.meta.url).pathname;
+const read = p => readFileSync(join(root, p), 'utf8');
+const html = read('f/index.html');
+
+test('F: strona demonstracyjna nie jest indeksowana i blokuje wysyłkę formularzy', () => {
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(html, /form-action 'none'/);
+  assert.match(html, /<html lang="pl">/);
+  assert.doesNotMatch(html, /<form/);
+});
+
+test('F: wszystkie lokalne odnośniki i zasoby istnieją', () => {
+  const refs = [...html.matchAll(/(?:href|src|srcset|data-final)="([^"#?]+)(?:[?#][^"]*)?"/g)].map(m => m[1])
+    .filter(u => !/^(https?:|tel:|mailto:|data:)/.test(u));
+  assert.ok(refs.length > 30);
+  for (const r of refs) assert.ok(existsSync(resolve(join(root, 'f'), r)), `brak pliku: ${r}`);
+});
+
+test('F: brak zewnętrznych skryptów, fontów i CDN', () => {
+  assert.doesNotMatch(html, /<script[^>]+src="https?:/);
+  assert.doesNotMatch(read('f/assets/css/f.css'), /url\(["']?https?:/);
+  assert.doesNotMatch(read('f/assets/js/f.js'), /https?:\/\//);
+});
+
+test('F: osiem etapów w nawigacji, napisy jako HTML, przycisk pominięcia', () => {
+  assert.equal((html.match(/data-go="\d"/g) || []).length, 8);
+  assert.equal((html.match(/class="cap[ "]/g) || []).length, 7);
+  assert.match(html, /<h1 id="film-h">Od stanu surowego <em>do efektu końcowego<\/em><\/h1>/);
+  assert.match(html, /class="skip" href="#oferta">Pomiń animację/);
+  assert.match(html, /class="skipbtn" href="#oferta">Pomiń animację/);
+  assert.match(html, /<canvas class="scene" aria-hidden="true">/);
+  for (const cat of ['Okna', 'Drzwi', 'Dach', 'Elewacja']) assert.match(html, new RegExp(`data-cat="${cat.toLowerCase()}">${cat}<`));
+});
+
+test('F: etap 5 nie jest nazywany stanem zamkniętym; brak cen i obietnic usług', () => {
+  assert.doesNotMatch(html, /zamknię/i);
+  assert.doesNotMatch(html, /\d+\s?zł|PLN/);
+  assert.doesNotMatch(html, /montaż|gwarantujemy|darmow/i);
+  assert.match(html, /Wizualizacja poglądowa 3D/);
+});
+
+test('F: przejścia do oferty, kontaktu i wyceny prowadzą do istniejących stron', () => {
+  for (const p of ['../d/oferta.html', '../d/kontakt.html', '../d/usluga-wycena.html', '../d/oferta-okna-i-drzwi.html', '../d/oferta-dachy.html', '../d/oferta-elewacje.html'])
+    assert.ok(html.includes(`href="${p}"`), p);
+});
+
+test('F: oznaczenia Funduszy Europejskich i dane firmy', () => {
+  assert.match(html, /znaki-fem-rgb\.png/);
+  assert.match(html, /FEMP\.08\.07-IP\.01-0069\/23/);
+  assert.match(html, /NIP 628-195-00-72/);
+  assert.match(html, /ul\. Kościuszki 57/);
+});
+
+test('F: osie czasu strony i sceny są zgodne', () => {
+  const page = read('f/assets/js/f.js').match(/const PH = \[([^\]]+)\]/)[1];
+  const scene = read('f/src/scena.mjs').match(/export const PHASES = \[([^\]]+)\]/)[1];
+  assert.equal(page.replace(/\s/g, ''), scene.replace(/\s/g, ''));
+});
+
+test('F: wersja statyczna, ograniczony ruch i brak WebGL są obsłużone', () => {
+  const js = read('f/assets/js/f.js');
+  assert.match(js, /prefers-reduced-motion: reduce/);
+  assert.match(js, /getContext\('webgl2'\) \|\| c\.getContext\('webgl'\)/);
+  assert.match(js, /webglcontextlost/);
+  assert.match(js, /\{ passive: true \}/);
+  assert.doesNotMatch(js, /preventDefault\(\);?\s*\}\s*,\s*\{\s*passive:\s*false/);
+  for (const f of ['start-wide', 'start-tall', 'final-wide', 'final-tall']) assert.ok(existsSync(join(root, `f/assets/img/${f}.webp`)), f);
+});
+
+test('F: rozmiar zasobów publikowanych mieści się w budżecie', () => {
+  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'src' ? [] : walk(join(d, e.name))) : [join(d, e.name)]);
+  const total = walk(join(root, 'f')).reduce((s, f) => s + statSync(f).size, 0);
+  assert.ok(total < 1.6 * 1024 * 1024, `f/ bez src: ${(total / 1024).toFixed(0)} KB`);
+  assert.ok(statSync(join(root, 'f/assets/js/scena-f.js')).size < 700 * 1024);
+});
+
+test('F: źródło sceny i licencje są w repozytorium', () => {
+  for (const f of ['f/src/scena.mjs', 'f/src/dom.mjs', 'f/src/kamera.mjs', 'f/src/tekstury.mjs', 'f/src/build.mjs', 'f/src/package.json', 'f/src/package-lock.json', 'f/assets/fonts/OFL-inter-tight.txt', 'f/assets/fonts/OFL-source-serif-4.txt'])
+    assert.ok(existsSync(join(root, f)), f);
+  assert.match(read('f/assets/js/scena-f.js'), /three\.js authors|MIT License|@license/i);
+});
+
+test('F: warianty A–E nie zostały zmienione przez prototyp F', () => {
+  for (const v of ['a', 'b', 'c', 'd', 'e']) {
+    for (const f of readdirSync(join(root, v)).filter(n => n.endsWith('.html'))) {
+      const s = read(`${v}/${f}`);
+      assert.doesNotMatch(s, /\.\.\/f\//, `${v}/${f} odwołuje się do F`);
+    }
+  }
+  assert.doesNotMatch(read('index.html'), /href="f\//);
+});
