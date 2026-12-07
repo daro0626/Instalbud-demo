@@ -40,7 +40,7 @@ export function makeHouse() {
       { u0: 0.75, u1: 4.875, y0: 0, y1: 2.25, kind: 'big', mullions: 2 },
     ] },
     { name: 'E', axis: 'z', c: X - T / 2, n: 1, t: T, u0: -(Z - T), u1: Z - T, openings: [
-      { u0: -1.125, u1: 1.125, y0: 0.5, y1: 2.25, kind: 'window', mullions: 1 },
+      { u0: -2.0, u1: 2.0, y0: 0, y1: 2.50, kind: 'window', mullions: 1 },
     ] },
     { name: 'B', axis: 'x', c: -(Z - T / 2), n: -1, t: T, u0: -X, u1: X, openings: [
       { u0: -3.75, u1: -1.5, y0: 0, y1: 2.25, kind: 'big', mullions: 1 },
@@ -52,7 +52,7 @@ export function makeHouse() {
   ];
   const gables = [
     { name: 'GE', axis: 'z', c: X - T / 2, n: 1, t: T, u0: -Z, u1: Z, openings: [
-      { u0: -0.5, u1: 0.5, y0: 3.5, y1: 5.25, kind: 'window' },
+      { u0: -1.26, u1: 1.26, y0: 3.25, y1: 5.25, kind: 'window', mullions: 1 },
     ] },
     { name: 'GW', axis: 'z', c: -(X - T / 2), n: -1, t: T, u0: -Z, u1: Z, openings: [
       { u0: -0.5, u1: 0.5, y0: 3.5, y1: 5.0, kind: 'window' },

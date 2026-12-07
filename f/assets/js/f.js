@@ -101,7 +101,7 @@ async function start() {
   try { mod = await import('./scena-f.js'); }
   catch (e) { state.error = String(e); return goStatic('blad'); }
   let S;
-  try { S = mod.createScene(canvas, { tier: state.tier }); }
+  try { S = await mod.createScene(canvas, { tier: state.tier }); }
   catch (e) { state.error = String(e); return goStatic('blad'); }
   state.scene = S; state.mode = 'film';
   const dprCap = state.tier === 'high' ? 1.75 : state.tier === 'mid' ? 1.5 : 1;
