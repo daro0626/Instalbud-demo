@@ -1,0 +1,485 @@
+{
+ "srodowisko": "Chromium (Playwright) z renderowaniem programowym SwiftShader, Linux, bez GPU",
+ "testy": {
+  "desktop: tryb filmowy uruchomiony": {
+   "wynik": true,
+   "info": {
+    "mode": "film",
+    "tier": "high",
+    "info": {
+     "calls": 23,
+     "triangles": 252472,
+     "textures": 12,
+     "geometries": 19
+    },
+    "dpr": 1,
+    "canvas": [
+     1440,
+     900
+    ]
+   }
+  },
+  "desktop: kółko przesuwa animację do przodu": {
+   "wynik": true,
+   "info": {
+    "w_trakcie": {
+     "p": 0.33878231184323687,
+     "t": 0.3472222222222222,
+     "ph": 2
+    },
+    "po": {
+     "p": 0.4166666666666667,
+     "t": 0.4166666666666667,
+     "ph": 3
+    }
+   }
+  },
+  "desktop: zatrzymanie przewijania zatrzymuje ruch": {
+   "wynik": true,
+   "info": {
+    "t0": 0.4166666666666667,
+    "t+600ms": 0.4166666666666667
+   }
+  },
+  "desktop: fazy zgodne z postępem": {
+   "wynik": true,
+   "info": {
+    "2-zarys": {
+     "p": 0.16766501995006433,
+     "t": 0.16,
+     "ph": 1
+    },
+    "3-mury": {
+     "p": 0.3,
+     "t": 0.3,
+     "ph": 2
+    },
+    "4-wiezba": {
+     "p": 0.4598295427299501,
+     "t": 0.46,
+     "ph": 3
+    },
+    "5-dach": {
+     "p": 0.58,
+     "t": 0.58,
+     "ph": 4
+    },
+    "6-okna": {
+     "p": 0.7195469219673027,
+     "t": 0.72,
+     "ph": 5
+    },
+    "7-elewacja": {
+     "p": 0.83,
+     "t": 0.83,
+     "ph": 6
+    },
+    "8-final": {
+     "p": 0.9298934642062189,
+     "t": 0.93,
+     "ph": 7
+    },
+    "9-wejscie": {
+     "p": 1,
+     "t": 1,
+     "ph": 7
+    }
+   }
+  },
+  "desktop: przewinięcie wstecz odtwarza tę samą klatkę": {
+   "wynik": true,
+   "info": {
+    "różnica_ta_sama_pozycja": 0.0,
+    "różnica_inna_faza": 25.409
+   }
+  },
+  "desktop: kamera obraca się wokół domu (azymut)": {
+   "wynik": true,
+   "info": {
+    "azymut_kamery_°": {
+     "0.22": -35.0,
+     "0.52": -6.0,
+     "0.76": 21.0
+    },
+    "pozycja": {
+     "0.22": [
+      -13.19,
+      6.4,
+      18.84
+     ],
+     "0.52": [
+      -2.28,
+      6,
+      21.68
+     ],
+     "0.76": [
+      7.53,
+      3.8,
+      19.61
+     ]
+    }
+   }
+  },
+  "desktop: tło przesuwa się względem domu (paralaksa)": {
+   "wynik": true,
+   "info": {
+    "przesunięcie_poziome_ekranu_0.22→0.76": {
+     "środek domu": 0.012,
+     "świerk bliski (r≈27 m)": 1.612,
+     "świerk tylny (r≈27 m)": 0.497,
+     "las daleki (r≈150 m)": 0.947
+    },
+    "względem_domu": {
+     "środek domu": 0.0,
+     "świerk bliski (r≈27 m)": 1.6,
+     "świerk tylny (r≈27 m)": 0.485,
+     "las daleki (r≈150 m)": 0.935
+    }
+   }
+  },
+  "klawiatura: PageDown przesuwa animację": {
+   "wynik": true,
+   "info": {
+    "p": 0.21861111111111112,
+    "t": 0.21861111111111112,
+    "ph": 1
+   }
+  },
+  "klawiatura: PageUp cofa animację": {
+   "wynik": true,
+   "info": {
+    "p": 0,
+    "t": 0,
+    "ph": 0
+   }
+  },
+  "klawiatura: pierwszy Tab = link pominięcia animacji": {
+   "wynik": true,
+   "info": "Pomiń animację i przejdź do oferty"
+  },
+  "klawiatura: Enter na linku pominięcia przenosi do oferty": {
+   "wynik": true,
+   "info": {
+    "top_oferty": 0
+   }
+  },
+  "klawiatura: przycisk etapu 6 przewija do okien i drzwi": {
+   "wynik": true,
+   "info": {
+    "p": 0.7,
+    "t": 0.7,
+    "ph": 5
+   }
+  },
+  "klawiatura: widoczny fokus": {
+   "wynik": true,
+   "info": "solid"
+  },
+  "przycisk pominięcia: oferta na ekranie": {
+   "wynik": true,
+   "info": null
+  },
+  "po sekcji: widoczny przełącznik wersji": {
+   "wynik": true,
+   "info": null
+  },
+  "powrót z końca sekcji: animacja cofa się": {
+   "wynik": true,
+   "info": {
+    "na_ofercie": {
+     "p": 1,
+     "t": 1,
+     "ph": 7
+    },
+    "po_powrocie": {
+     "p": 0.7361111111111112,
+     "t": 0.7361111111111112,
+     "ph": 5
+    }
+   }
+  },
+  "desktop: brak błędów konsoli": {
+   "wynik": true,
+   "info": []
+  },
+  "390×844: tryb filmowy, poziom jakości": {
+   "wynik": true,
+   "info": {
+    "mode": "film",
+    "tier": "mid",
+    "canvas": [
+     585,
+     1266
+    ]
+   }
+  },
+  "390×844: gest palca do przodu i wstecz": {
+   "wynik": true,
+   "info": {
+    "po_gestach_w_górę": {
+     "p": 0.2337085308056872,
+     "t": 0.2337085308056872,
+     "ph": 2
+    },
+    "po_geście_w_dół": {
+     "p": 0.17343009478672985,
+     "t": 0.17343009478672985,
+     "ph": 1
+    }
+   }
+  },
+  "390×844: po zatrzymaniu palca ruch ustaje": {
+   "wynik": true,
+   "info": {
+    "t0": 0.17343009478672985,
+    "t+600ms": 0.17343009478672985
+   }
+  },
+  "390×844: cały dom nad napisami (górne 62% ekranu) w fazach 2–8": {
+   "wynik": true,
+   "info": {
+    "0.16": true,
+    "0.3": true,
+    "0.46": true,
+    "0.58": true,
+    "0.72": true,
+    "0.83": true,
+    "0.93": true
+   }
+  },
+  "390×844: zmiana wysokości widoku przelicza scenę": {
+   "wynik": true,
+   "info": {
+    "przed": 1266,
+    "po": {
+     "c": 1140,
+     "s": 760,
+     "p": 0.5621142035162457
+    }
+   }
+  },
+  "390×844: brak poziomego przewijania": {
+   "wynik": true,
+   "info": null
+  },
+  "390×844: brak błędów konsoli": {
+   "wynik": true,
+   "info": []
+  },
+  "360×800: tryb filmowy, poziom jakości": {
+   "wynik": true,
+   "info": {
+    "mode": "film",
+    "tier": "mid",
+    "canvas": [
+     540,
+     1200
+    ]
+   }
+  },
+  "360×800: gest palca do przodu i wstecz": {
+   "wynik": true,
+   "info": {
+    "po_gestach_w_górę": {
+     "p": 0.23296875,
+     "t": 0.23296875,
+     "ph": 2
+    },
+    "po_geście_w_dół": {
+     "p": 0.1728125,
+     "t": 0.1728125,
+     "ph": 1
+    }
+   }
+  },
+  "360×800: po zatrzymaniu palca ruch ustaje": {
+   "wynik": true,
+   "info": {
+    "t0": 0.1728125,
+    "t+600ms": 0.1728125
+   }
+  },
+  "360×800: cały dom nad napisami (górne 62% ekranu) w fazach 2–8": {
+   "wynik": true,
+   "info": {
+    "0.16": true,
+    "0.3": true,
+    "0.46": true,
+    "0.58": true,
+    "0.72": true,
+    "0.83": true,
+    "0.93": true
+   }
+  },
+  "360×800: zmiana wysokości widoku przelicza scenę": {
+   "wynik": true,
+   "info": {
+    "przed": 1200,
+    "po": {
+     "c": 1074,
+     "s": 716,
+     "p": 0.5607939071943377
+    }
+   }
+  },
+  "360×800: brak poziomego przewijania": {
+   "wynik": true,
+   "info": null
+  },
+  "360×800: brak błędów konsoli": {
+   "wynik": true,
+   "info": []
+  },
+  "ograniczony ruch: kadr statyczny bez długiego przewijania": {
+   "wynik": true,
+   "info": {
+    "mode": "static",
+    "reason": "ruch",
+    "film": 800,
+    "play": true,
+    "poster": "http://127.0.0.1:8188/f/assets/img/final-wide.webp"
+   }
+  },
+  "brak WebGL: kadr statyczny": {
+   "wynik": true,
+   "info": {
+    "mode": "static",
+    "reason": "webgl",
+    "play": false,
+    "poster": "http://127.0.0.1:8188/f/assets/img/final-tall.webp"
+   }
+  },
+  "brak WebGL: brak błędów konsoli": {
+   "wynik": true,
+   "info": []
+  }
+ },
+ "czas_do_pierwszej_klatki_s": 3.0,
+ "transfer_start_desktop": {
+  "suma_kB": 1011,
+  "pliki": [
+   [
+    "f/assets/js/scena-f.js",
+    609.1
+   ],
+   [
+    "f/assets/fonts/inter-tight-latin-ext-wght-normal.woff2",
+    87.9
+   ],
+   [
+    "f/assets/img/start-wide.webp",
+    77.0
+   ],
+   [
+    "assets/fundusze/znaki-fem-rgb.png",
+    67.5
+   ],
+   [
+    "f/assets/fonts/source-serif-4-latin-wght-normal.woff2",
+    49.9
+   ],
+   [
+    "f/assets/fonts/inter-tight-latin-wght-normal.woff2",
+    44.0
+   ],
+   [
+    "f/assets/fonts/source-serif-4-latin-ext-wght-normal.woff2",
+    41.4
+   ],
+   [
+    "f/assets/css/f.css?v=0.1",
+    16.2
+   ],
+   [
+    "f/index.html?tier=high&gov=0",
+    10.8
+   ],
+   [
+    "f/assets/js/f.js?v=0.1",
+    7.6
+   ]
+  ]
+ },
+ "paralaksa": {
+  "rzuty": {
+   "0.22": {
+    "środek domu": {
+     "x": 0.4957318269638513,
+     "y": 0.46340257804624985,
+     "z": 0.9915191412003597
+    },
+    "świerk bliski (r≈27 m)": {
+     "x": -1.7618190435586092,
+     "y": 0.48280819869265945,
+     "z": 0.9772371646193395
+    },
+    "świerk tylny (r≈27 m)": {
+     "x": 0.2887613319449036,
+     "y": 0.271177698548225,
+     "z": 0.9958943973669984
+    },
+    "las daleki (r≈150 m)": {
+     "x": -0.3661645944921085,
+     "y": 0.1917646619219528,
+     "z": 0.998393457464616
+    }
+   },
+   "0.52": {
+    "środek domu": {
+     "x": 0.5,
+     "y": 0.5310182540001402,
+     "z": 0.9910334670622416
+    },
+    "świerk bliski (r≈27 m)": {
+     "x": -0.6339504641744649,
+     "y": 0.4100763935012883,
+     "z": 0.9903445218968621
+    },
+    "świerk tylny (r≈27 m)": {
+     "x": 0.53779084563457,
+     "y": 0.3424611571413632,
+     "z": 0.9960309660617553
+    },
+    "las daleki (r≈150 m)": {
+     "x": 0.20535682511400977,
+     "y": 0.29063657073629107,
+     "z": 0.9988756108211974
+    }
+   },
+   "0.76": {
+    "środek domu": {
+     "x": 0.5074871239453409,
+     "y": 0.5054972563414586,
+     "z": 0.9906070685679039
+    },
+    "świerk bliski (r≈27 m)": {
+     "x": -0.14967359882622622,
+     "y": 0.40199335637058425,
+     "z": 0.9939193602177432
+    },
+    "świerk tylny (r≈27 m)": {
+     "x": 0.7862297875697646,
+     "y": 0.38473399454203283,
+     "z": 0.9955985383214128
+    },
+    "las daleki (r≈150 m)": {
+     "x": 0.5812680606862605,
+     "y": 0.3869428824928852,
+     "z": 0.9989497868733486
+    }
+   }
+  },
+  "azymut": {
+   "0.22": -35.0,
+   "0.52": -6.0,
+   "0.76": 21.0
+  }
+ },
+ "konsola_desktop": [],
+ "automatyczny_poziom_w_srodowisku_testowym": {
+  "tier": "low",
+  "rdzenie": 2,
+  "pamiec_GB": 8
+ },
+ "problemy": []
+}
