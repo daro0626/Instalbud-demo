@@ -1,6 +1,6 @@
-# INSTALBUD Trzebinia — demonstracje A/B/C/D/E
+# INSTALBUD Trzebinia — demonstracje A–F
 
-Podgląd pięciu wersji strony składu budowlanego otwiera się w wariancie A. Na dole każdej wersji znajduje się przełącznik. [Otwórz demo](https://daro0626.github.io/Instalbud-demo/).
+Demo otwiera się w wariancie A. Przełącznik na dole strony prowadzi do pozostałych wersji. Wariant F1 pokazuje budowę domu 3D sterowaną przewijaniem. [Otwórz demo](https://daro0626.github.io/Instalbud-demo/) · [Otwórz F1](https://daro0626.github.io/Instalbud-demo/f/index.html).
 
 Serwis demonstracyjny jest statyczny. Formularz symuluje wysyłkę, a strony HTML mają dyrektywę `noindex`.
 
