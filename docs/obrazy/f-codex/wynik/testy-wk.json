@@ -1,0 +1,60 @@
+{
+  "WebKit 1440×900 WebGL": {
+    "ok": true,
+    "dane": null
+  },
+  "WebKit 1440×900 przewijanie i cofanie": {
+    "ok": true,
+    "dane": [
+      {
+        "p": 0.42,
+        "target": 0.42,
+        "phase": 3,
+        "y": 3024,
+        "frames": 4
+      },
+      {
+        "p": 0.2,
+        "target": 0.2,
+        "phase": 1,
+        "y": 1440,
+        "frames": 8
+      }
+    ]
+  },
+  "WebKit 1440×900 oferta i konsola": {
+    "ok": true,
+    "dane": []
+  },
+  "WebKit 390×844 WebGL": {
+    "ok": true,
+    "dane": null
+  },
+  "WebKit 390×844 przewijanie i cofanie": {
+    "ok": true,
+    "dane": [
+      {
+        "p": 0.4200236966824645,
+        "target": 0.4200236966824645,
+        "phase": 3,
+        "y": 2836,
+        "frames": 4
+      },
+      {
+        "p": 0.19994075829383887,
+        "target": 0.19994075829383887,
+        "phase": 1,
+        "y": 1350,
+        "frames": 9
+      }
+    ]
+  },
+  "WebKit 390×844 oferta i konsola": {
+    "ok": true,
+    "dane": []
+  },
+  "WebKit ograniczony ruch": {
+    "ok": true,
+    "dane": null
+  }
+}

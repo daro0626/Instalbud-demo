@@ -76,15 +76,20 @@ function makeSky(map) {
       float v=clamp(asin(clamp(d.y,0.,1.))/1.570796,0.004,.998);
       vec3 c=texture2D(clouds,vec2(u,v)).rgb;
       float sun=max(0.,dot(d,sunDir));
-      c*=mix(vec3(.39,.55,.77),vec3(1.28,.97,.72),pow(sun,2.));
-      c+=vec3(1.,.57,.20)*(.50*pow(sun,18.)+1.35*pow(sun,155.)+7.*smoothstep(.99984,.99997,sun));
+      float elevation=smoothstep(.04,.55,d.y);
+      float warmth=pow(sun,7.)*(1.-.77*elevation);
+      vec3 shade=mix(vec3(.24,.38,.68),vec3(.075,.16,.34),elevation);
+      c*=mix(shade,vec3(1.55,1.08,.72),warmth);
+      c+=vec3(.012,.024,.044)*(1.-warmth);
+      c+=vec3(1.,.57,.20)*(.63*pow(sun,18.)+2.6*pow(sun,180.)+9.*smoothstep(.99968,.99987,sun));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(900,32,16),mat);
-  mesh.renderOrder=-10; mesh.frustumCulled=false;
+  // Wypełnij tylko niezasłonięte piksele po obiektach nieprzezroczystych.
+  mesh.renderOrder=10; mesh.frustumCulled=false;
   return { mesh,u };
 }
 
@@ -118,9 +123,9 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
   sun.target.position.set(0, 2, 0);
   scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#7d8fbf', '#3a2f25', 0.9); scene.add(hemi);
-  const SUN_AZ = -99 * DEG;
-  const fill = new THREE.DirectionalLight('#fff0d9', 1.15);
-  fill.position.set(12, 9, 14); fill.color.set('#ffe0b6'); fill.intensity=2.15; scene.add(fill);
+  const SUN_AZ = -158 * DEG;
+  const fill = new THREE.DirectionalLight('#ffe3bd', 2.3);
+  fill.position.set(14, 8, 12); scene.add(fill);
 
   // tekstury i materiały
   const tx = {
@@ -133,10 +138,11 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
     concrete: new THREE.MeshStandardMaterial({ map: tx.concrete, roughness: 0.95, color:'#b6b0a7' }),
     timber: new THREE.MeshStandardMaterial({ map: tx.timber, roughness: 0.82 }),
     membrane: new THREE.MeshStandardMaterial({ color: '#7f8d99', roughness: 0.75 }),
-    roof: new THREE.MeshStandardMaterial({ color: '#515962', metalness: 0.12, roughness: 0.55, bumpMap: tx.concrete, bumpScale: .007 }),
+    roof: new THREE.MeshStandardMaterial({ color: '#434c59', metalness: 0.08, roughness: 0.66, bumpMap: tx.concrete, bumpScale: .007 }),
     seam: new THREE.MeshStandardMaterial({ color: '#4b5059', metalness: 0.45, roughness: 0.38 }),
     frame: new THREE.MeshStandardMaterial({ color: '#2a2e35', metalness: 0.25, roughness: 0.45 }),
-    glass: new THREE.MeshStandardMaterial({ color: '#b2c5c6', metalness: .88, roughness: .095, transparent: true, opacity: .31, depthWrite: false, envMapIntensity: 1.26 }),
+    glass: new THREE.MeshStandardMaterial({ color: '#c7d7db', metalness: .92, roughness: .065, transparent: true, opacity: .47, depthWrite: false, envMapIntensity: 1.75 }),
+    skylight: new THREE.MeshStandardMaterial({ color: '#758897', metalness: .88, roughness: .14, envMapIntensity: 1.4 }),
     doorLeaf: new THREE.MeshStandardMaterial({ map: tx.doorWood, roughness: 0.6 }),
     steel: new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.9, roughness: 0.25 }),
     plinth: new THREE.MeshStandardMaterial({ color: '#34373c', roughness: 0.85 }),
@@ -338,8 +344,8 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
   const membraneItems = [], panelItems = [], roofEdgeItems = [];
   const RW = 2 * H.X + 0.9;
   for (const s of [1, -1]) {
-    const c = sp(s, L / 2, 0.2, 0);
-    membraneItems.push(item(0.522 + (s < 0 ? 0.006 : 0), 0.03, c, V(RW, 0.01, L), 'growX', { quat: slopeQ(s) }));
+    const c = sp(s, L / 2, 0.209, 0);
+    membraneItems.push(item(0.522 + (s < 0 ? 0.006 : 0), 0.03, c, V(RW, 0.019, L + .03), 'growX', { quat: slopeQ(s) }));
   }
   // Dachówki płaskie na mijankę. Nachylenie lica i zakład dają rzeczywisty cień każdej warstwy.
   const courses=Math.ceil(L/.34), course=L/courses, tileWidth=.47;
@@ -396,6 +402,33 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
     item(0.662, 0.01, V(2.7, H.y0 + 0.2, 2.9), V(1.2, 0.4, 0.6), 'growY'),
   ], { name: 'meble', cast: false });
   reveals.push(sofa);
+  // Tło wnętrza w osi szczytowej zasłania krokwie po zamontowaniu stolarki.
+  const atticHalfWidth = 1.38;
+  const atticFloor = H.yE + .08;
+  const atticCeiling = H.roofY(atticHalfWidth) - .10;
+  const atticHeight = atticCeiling - atticFloor;
+  const atticCenter = (atticFloor + atticCeiling) / 2;
+  reveals.push(new Reveal(box, M.interior, [
+    item(.675,.01,V(H.X-1.4,atticCenter,0),V(.09,atticHeight,2*atticHalfWidth),'growY'),
+    item(.675,.01,V(H.X-.78,atticFloor,0),V(1.56,.055,2*atticHalfWidth),'growY'),
+    item(.675,.01,V(H.X-.86,atticCenter,-1.34),V(1.23,atticHeight,.08),'growY'),
+    item(.675,.01,V(H.X-.86,atticCenter,1.34),V(1.23,atticHeight,.08),'growY'),
+  ],{name:'wnetrze-szczytu',cast:false}));
+  const upholstery=new THREE.MeshStandardMaterial({color:'#a88c72',roughness:.95});
+  reveals.push(new Reveal(box,upholstery,[
+    item(.687,.014,V(4.18,.75,-.7),V(1.7,.45,.87),'growY'),
+    item(.687,.014,V(4.18,1.02,-1.05),V(1.7,.48,.18),'growY'),
+    item(.687,.014,V(4.25,.78,-1.10),V(1.72,.5,.18),'growY'),
+    item(.687,.014,V(3.43,.88,-.73),V(.24,.54,.87),'growY'),
+    item(.687,.014,V(4.9,.88,-.73),V(.24,.54,.87),'growY'),
+  ],{name:'siedzisko-przy-szczycie',cast:false}));
+  const curtainMaterial=new THREE.MeshStandardMaterial({color:'#bcaa8f',roughness:.97});
+  const curtains=[];
+  for(const z of [-1.77,1.77]) for(let fold=0;fold<5;fold++)
+    curtains.push(item(.693,.014,V(H.X-.46+(fold%2)*.034,1.73,z+fold*.066),
+      V(.073,2.51,.075),'growY'));
+  reveals.push(new Reveal(box,curtainMaterial,curtains,{name:'zaslony',cast:false}));
+
 
   // ----------------------------------------------------------- stolarka okienna i drzwiowa
   const frameItems = [], glassItems = [], sillItems = [];
@@ -444,13 +477,15 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
       gl.push(item(t + 0.008, 0.01, sp(1, rw.along + rw.l / 2, 0.385, rw.x), V(rw.w - 0.12, 0.02, rw.l - 0.12), 'slide', { quat: slopeQ(1), dir }));
     });
     reveals.push(new Reveal(box, M.frame, fr, { name: 'okna-dachowe' }));
-    reveals.push(new Reveal(box, M.glass, gl, { name: 'okna-dachowe-szyby', cast: false }));
+    reveals.push(new Reveal(box, M.skylight, gl, { name: 'okna-dachowe-szyby', cast: false }));
   }
   // światło wewnątrz
-  const lights = [[2.6, 2.1, 1.2, 1], [-1.0, 2.1, 2.4, 0.7], [-4.1, 2.1, 2.2, 0.6], [-3.0, 2.1, -2.2, 0.5], [3.4, 2.1, -2.2, 0.5]].map(([x, y, z, k]) => {
+  const lights = [[2.6, 2.1, 1.2, 1], [4.85, 2.4, .45, 1.4], [5.0,5.15,.18,.88]].map(([x, y, z, k]) => {
     const l = new THREE.PointLight('#ffb468', 0, 14, 2); l.position.set(x, y, z); l.userData.k = k; scene.add(l); return l;
   });
-  const lampL = new THREE.PointLight('#ffbd75', 0, 7, 2); lampL.position.set(-2.1, H.y0 + 2.1, H.Z + H.ins + 0.35); scene.add(lampL);
+  const lampL = new THREE.PointLight('#ffb067', 0, 6, 2);
+  lampL.position.set(-1.78, H.y0 + 2.26, H.Z + H.ins + .58);
+  scene.add(lampL);
 
   // ----------------------------------------------------------- elewacja: ocieplenie, tynk, drewno, cokół
   const EPS = 0.004, FB = H.y0; // elewacja od poziomu posadzki, cokół poniżej
@@ -492,9 +527,9 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
       '#include <begin_vertex>\nvHouse=position;');
     shader.fragmentShader='varying vec3 vHouse;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      float eave=3.45+(4.25-abs(vHouse.z))*.839;
+      float eave=${H.yE}+(${H.Z}-abs(vHouse.z))*${H.k};
       float shade=exp(-max(0.,eave-vHouse.y)*3.3);
-      float foot=exp(-max(0.,vHouse.y-.45)*4.);
+      float foot=exp(-max(0.,vHouse.y-${H.y0})*4.);
       diffuseColor.rgb *= 1.-.24*shade-.11*foot;`);
   };
   const eps = new THREE.Mesh(facadeGeo, epsMat); eps.castShadow = eps.receiveShadow = true; scene.add(eps);
@@ -518,6 +553,12 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
   const soffitItems = [];
   for (const s of [1, -1]) { const a = sp(s, L - 0.3, -0.02, 0); soffitItems.push(item(0.842, 0.01, V(0, a.y - 0.08, s * (H.Z + H.ins + 0.2)), V(RW, 0.03, 0.62), 'drop', { amp: 0.15 })); }
   reveals.push(new Reveal(box, M.plinth, soffitItems, { name: 'podbitka', cast: false }));
+  const fasciaItems = [];
+  for (const side of [-1, 1]) {
+    const eave = sp(side, L-.015, .118, 0);
+    fasciaItems.push(item(.629,.012,eave,V(RW,.265,.09),'growX'));
+  }
+  reveals.push(new Reveal(box,M.frame,fasciaItems,{name:'deski-czolowe'}));
 
   // ----------------------------------------------------------- ogród: ścieżka, krzewy, lampy
   const dx=(H.door.u0+H.door.u1)/2;
@@ -553,7 +594,7 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
   const grassMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   reveals.push(new Reveal(grassClump(440,lo?18:32),grassMat,grassItems,{name:'rabaty',cast:false}));
   const bollards = [];
-  { const dx = (H.door.u0 + H.door.u1) / 2; for (const z of [7.0, 10.5, 14]) bollards.push(item(0.862 + z * 0.0005, 0.01, V(dx - 1.10, 0.25, z), V(0.07, 0.50, 0.07), 'growY')); }
+  { for (const z of [7.0, 10.5, 14]) bollards.push(item(0.862 + z * 0.0005, 0.01, V(dx - 1.10, 0.25, z), V(0.07, 0.50, 0.07), 'growY')); }
   const bollardMat = M.lamp.clone(); bollardMat.color.set('#1d1f22'); bollardMat.emissive.set('#ff9a48');
   reveals.push(new Reveal(box, bollardMat, bollards, { name: 'slupki' }));
   const wallLamp = new Reveal(box, M.lamp, [item(0.86, 0.01, V(-2.1, H.y0 + 2.2, H.Z + H.ins + 0.06), V(0.14, 0.32, 0.1), 'growY')], { name: 'kinkiet' });
@@ -615,9 +656,9 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
     // światło w domu i lampy
     const li = seg(p, 0.7, 0.755) + 0.5 * seg(p, 0.88, 0.97);
     for (const l of lights) l.intensity = li * 12 * l.userData.k;
-    M.interior.emissiveIntensity = li * .21;
+    M.interior.emissiveIntensity = li * .10;
     const la = seg(p, 0.875, 0.93);
-    lampL.intensity = la * 3.5; M.lamp.emissiveIntensity = li * 1.45; bollardMat.emissiveIntensity = la * 0.55;
+    lampL.intensity = la * 8; M.lamp.emissiveIntensity = li * 1.45; bollardMat.emissiveIntensity = la * 0.55;
     // kamera
     const cam = cameraAt(p, aspect);
     camera.position.copy(cam.pos); camera.lookAt(cam.target); camera.fov = cam.fov; camera.updateProjectionMatrix();
@@ -634,7 +675,7 @@ export async function createScene(canvas, { tier = 'high' } = {}) {
   }
   function render(p) { if (p !== undefined && p !== lastP) apply(p); renderer.render(scene, camera); }
 
-  apply(0.5); buildEnv(); apply(0);
+  apply(.75); buildEnv(); apply(0);
   return {
     render, resize, renderer, camera, scene,
     // rzut punktu świata na ekran (0–1) — do testów paralaksy

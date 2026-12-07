@@ -1,0 +1,379 @@
+{
+  "Chromium 1440×900 WebGL": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 1440×900 transfer z localhost": {
+    "ok": true,
+    "dane": 1235114
+  },
+  "Chromium 1440×900 naturalny ruch, powrót i zatrzymanie": {
+    "ok": true,
+    "dane": [
+      0,
+      0.25,
+      0.1639,
+      0.1639
+    ]
+  },
+  "Chromium 1440×900 identyczna klatka wstecz": {
+    "ok": false,
+    "dane": [
+      2.6899,
+      25.8207
+    ]
+  },
+  "Chromium 1440×900 obrót i paralaksa": {
+    "ok": true,
+    "dane": [
+      70.0,
+      0.683,
+      0.997
+    ]
+  },
+  "Chromium 1440×900 PageDown i PageUp": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 1440×900 pierwszy Tab do pominięcia": {
+    "ok": true,
+    "dane": "Pomiń animację i przejdź do oferty"
+  },
+  "Chromium 1440×900 przejście do oferty": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 1440×900 powrót do finału z oferty": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 1440×900 dach przed stolarką, potem wykończenie": {
+    "ok": true,
+    "dane": [
+      [
+        423,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1064,
+        40,
+        8,
+        0,
+        0
+      ],
+      [
+        1064,
+        40,
+        8,
+        1,
+        137
+      ]
+    ]
+  },
+  "Chromium 1440×900 pomiar SwiftShader i JS heap": {
+    "ok": true,
+    "dane": {
+      "mediana_ms": 9,
+      "klatki": [
+        {
+          "ms": 8.700000001117587,
+          "calls": 20,
+          "triangles": 59540,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            720,
+            450
+          ]
+        },
+        {
+          "ms": 10,
+          "calls": 16,
+          "triangles": 67308,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            720,
+            450
+          ]
+        },
+        {
+          "ms": 6.700000001117587,
+          "calls": 39,
+          "triangles": 87328,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            720,
+            450
+          ]
+        },
+        {
+          "ms": 8.5,
+          "calls": 44,
+          "triangles": 92258,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            720,
+            450
+          ]
+        }
+      ],
+      "JS_heap_B": 7408368
+    }
+  },
+  "Chromium 1440×900 błędy konsoli": {
+    "ok": true,
+    "dane": []
+  },
+  "Chromium 1440×900 utrata kontekstu": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 390×844 WebGL": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 390×844 transfer z localhost": {
+    "ok": true,
+    "dane": 1212565
+  },
+  "Chromium 390×844 naturalny ruch, powrót i zatrzymanie": {
+    "ok": true,
+    "dane": [
+      0,
+      0.2207,
+      0.148,
+      0.148
+    ]
+  },
+  "Chromium 390×844 zmiana wysokości i brak przepełnienia": {
+    "ok": true,
+    "dane": [
+      772,
+      0.5,
+      390,
+      390
+    ]
+  },
+  "Chromium 390×844 przejście do oferty": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 390×844 powrót do finału z oferty": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 390×844 dach przed stolarką, potem wykończenie": {
+    "ok": true,
+    "dane": [
+      [
+        423,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1064,
+        40,
+        8,
+        0,
+        0
+      ],
+      [
+        1064,
+        40,
+        8,
+        1,
+        137
+      ]
+    ]
+  },
+  "Chromium 390×844 pomiar SwiftShader i JS heap": {
+    "ok": true,
+    "dane": {
+      "mediana_ms": 48,
+      "klatki": [
+        {
+          "ms": 35,
+          "calls": 16,
+          "triangles": 59372,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            199,
+            395
+          ]
+        },
+        {
+          "ms": 73.20000000111759,
+          "calls": 16,
+          "triangles": 67308,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            199,
+            395
+          ]
+        },
+        {
+          "ms": 30.699999999254942,
+          "calls": 39,
+          "triangles": 87328,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            199,
+            395
+          ]
+        },
+        {
+          "ms": 61.40000000037253,
+          "calls": 44,
+          "triangles": 92258,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            199,
+            395
+          ]
+        }
+      ],
+      "JS_heap_B": 8068044
+    }
+  },
+  "Chromium 390×844 błędy konsoli": {
+    "ok": true,
+    "dane": []
+  },
+  "Chromium 360×800 WebGL": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 360×800 transfer z localhost": {
+    "ok": true,
+    "dane": 1212565
+  },
+  "Chromium 360×800 naturalny ruch, powrót i zatrzymanie": {
+    "ok": true,
+    "dane": [
+      0,
+      0.218,
+      0.1453,
+      0.1453
+    ]
+  },
+  "Chromium 360×800 zmiana wysokości i brak przepełnienia": {
+    "ok": true,
+    "dane": [
+      728,
+      0.5,
+      360,
+      360
+    ]
+  },
+  "Chromium 360×800 przejście do oferty": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 360×800 powrót do finału z oferty": {
+    "ok": true,
+    "dane": null
+  },
+  "Chromium 360×800 dach przed stolarką, potem wykończenie": {
+    "ok": true,
+    "dane": [
+      [
+        423,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1064,
+        40,
+        8,
+        0,
+        0
+      ],
+      [
+        1064,
+        40,
+        8,
+        1,
+        137
+      ]
+    ]
+  },
+  "Chromium 360×800 pomiar SwiftShader i JS heap": {
+    "ok": true,
+    "dane": {
+      "mediana_ms": 32,
+      "klatki": [
+        {
+          "ms": 33.29999999888241,
+          "calls": 16,
+          "triangles": 59372,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            184,
+            372
+          ]
+        },
+        {
+          "ms": 65,
+          "calls": 16,
+          "triangles": 67308,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            184,
+            372
+          ]
+        },
+        {
+          "ms": 30.5,
+          "calls": 39,
+          "triangles": 87328,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            184,
+            372
+          ]
+        },
+        {
+          "ms": 26,
+          "calls": 44,
+          "triangles": 92258,
+          "textures": 16,
+          "geometries": 26,
+          "buffer": [
+            184,
+            372
+          ]
+        }
+      ],
+      "JS_heap_B": 7994900
+    }
+  },
+  "Chromium 360×800 błędy konsoli": {
+    "ok": true,
+    "dane": []
+  },
+  "Chromium statyczny ruch": {
+    "ok": true,
+    "dane": []
+  },
+  "Chromium statyczny webgl": {
+    "ok": true,
+    "dane": []
+  }
+}

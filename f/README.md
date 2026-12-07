@@ -2,9 +2,9 @@
 
 Samodzielna strona `f/index.html`. Jedna scena 3D (Three.js, WebGL) budowy murowanego domu w lesie o złotej godzinie. Przewijanie strony daje postęp 0–1, a stan sceny jest czystą funkcją postępu. Przewijanie wstecz odtwarza więc dokładnie te same klatki. Warianty A–E, wspólne zasoby i przełącznik A–E nie zostały zmienione.
 
-## Przekazanie F1 do dalszej pracy, 07.12.2026
+## Dopracowanie F1
 
-Gałąź `variant-f/codex-polish` rozwija oryginał z PR #2. Bieżący stan, źródła map, wyniki i czynności do odbioru opisuje [raport dla Sola](../docs/wariant-f-codex.md). Plakaty i wcześniejsze nagrania pochodzą jeszcze z wersji Claude’a.
+Gałąź `variant-f/codex-polish` rozwija oryginał z PR #2. W [raporcie zlecenia 19](../docs/wariant-f-codex.md) są wyniki obu przeglądarek, źródła map, porównanie obrazów oraz nagrania.
 
 ## Struktura
 
@@ -24,12 +24,21 @@ Gałąź `variant-f/codex-polish` rozwija oryginał z PR #2. Bieżący stan, źr
 
 ## Odtworzenie
 
+Z katalogu repozytorium uruchom poniższe polecenia. Przeglądarkę można wskazać przez `--chromium`.
+
 ```bash
-cd f/src && npm ci && node build.mjs          # scena-f.js
-cd ../.. && python3 -m http.server 8188 --bind 127.0.0.1
-python3 f/src/plakaty.py                       # plakaty WebP z tej samej sceny
-python3 f/src/odbior_f.py docs/obrazy/f        # odbiór w Chromium (Playwright)
-node --test tests/*.test.mjs                   # testy A–E i statyczne testy F
+npm ci --prefix f/src
+node f/src/build.mjs
+python3 -m http.server 8188 --bind 127.0.0.1
+```
+
+Otwórz `http://127.0.0.1:8188/f/index.html`. W osobnym terminalu można odtworzyć sprawdzenie i materiały odbioru z użyciem Playwright, Pillow i ffmpeg.
+
+```bash
+node --test tests/*.test.mjs
+python3 f/src/sprawdz_f1.py http://127.0.0.1:8188/f/index.html --output /tmp/instalbud-f1.json
+python3 f/src/materialy_odbioru.py http://127.0.0.1:8188/f/index.html --job pictures
+python3 f/src/materialy_odbioru.py http://127.0.0.1:8188/f/index.html --job movies
 ```
 
 Parametry adresu do testów: `?p=0.5` ustawia postęp, `?ui=0` ukrywa interfejs, `?tier=high|mid|low` wymusza poziom jakości, `?static=1` pokazuje wersję statyczną, `?gov=0` wyłącza automatyczne obniżanie rozdzielczości.

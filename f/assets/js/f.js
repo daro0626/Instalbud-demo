@@ -61,7 +61,14 @@ function goStatic(reason) {
   root.classList.remove('is-film', 'scene-ready'); root.classList.add('is-static');
   root.dataset.phase = 0;
   const pic = stage.querySelector('.poster');
-  pic.querySelectorAll('[data-final]').forEach(el => { if (el.tagName === 'IMG') el.src = el.dataset.final; else el.srcset = el.dataset.final; });
+  pic.querySelectorAll('[data-final]').forEach(el => {
+    if (el instanceof HTMLImageElement) {
+      el.alt = el.dataset.finalAlt;
+      el.src = el.dataset.final;
+    } else {
+      el.srcset = el.dataset.final;
+    }
+  });
   const why = stage.querySelector('[data-why]'), play = stage.querySelector('[data-play]');
   why.textContent = {
     ruch: 'Wyświetlamy kadr statyczny, ponieważ urządzenie ma włączone ograniczenie ruchu.',
@@ -74,10 +81,17 @@ function goStatic(reason) {
 }
 
 function webglOK() {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+  try {
+    const probe = document.createElement('canvas').getContext('webgl2');
+    if (!probe) return false;
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
 }
 function pickTier() {
-  const t = q.get('tier'); if (t) return t;
+  const t = q.get('tier'); if (['low', 'mid', 'high'].includes(t)) return t;
   const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
   const coarse = matchMedia('(pointer: coarse)').matches;
   if (mem <= 2 || cores <= 2) return 'low';
@@ -89,16 +103,17 @@ function pickTier() {
 async function start() {
   let allow = false; try { allow = sessionStorage.getItem('f-anim') === '1'; } catch {}
   if (q.get('static') === '1') return goStatic('ruch');
-  if (!webglOK()) return goStatic('webgl');
   if (!allow && forced === null && matchMedia('(prefers-reduced-motion: reduce)').matches) return goStatic('ruch');
   if (!allow && forced === null && navigator.connection?.saveData) return goStatic('urzadzenie');
+
+  if (!webglOK()) return goStatic('webgl');
 
   state.tier = pickTier();
   root.classList.add('is-film');
   state.target = state.p = progressFromScroll();
   ui(state.p);
   let mod;
-  try { mod = await import('./scena-f.js'); }
+  try { mod = await import('./scena-f.js?v=1.2'); }
   catch (e) { state.error = String(e); return goStatic('blad'); }
   let S;
   try { S = await mod.createScene(canvas, { tier: state.tier }); }
@@ -106,34 +121,69 @@ async function start() {
   state.scene = S; state.mode = 'film';
   const dprCap = state.tier === 'high' ? 1.75 : state.tier === 'mid' ? 1.5 : 1;
 
-  let running = false, dirty = true, last = 0, visible = true, slow = 0, slowFrames = 0;
+  const controller = new AbortController();
+  let pending = 0, dirty = true, last = 0, visible = true, slow = 0, slowFrames = 0;
   const size = () => {
     const w = stage.clientWidth, h = stage.clientHeight;
-    const dpr = Math.max(0.6, Math.min(devicePixelRatio || 1, dprCap) * state.quality);
+    const pixels = state.tier === 'high' ? 3200000 : state.tier === 'mid' ? 1050000 : 680000;
+    const cap = Math.sqrt(pixels / Math.max(1, w * h));
+    const dpr = Math.max(0.5, Math.min(devicePixelRatio || 1, dprCap, cap) * state.quality);
     S.resize(w, h, dpr); dirty = true; kick();
   };
-  const frame = t => {
-    const dt = last ? Math.min(100, t - last) : 16; last = t;
-    if (forced === null) state.target = progressFromScroll();
-    const d = state.target - state.p;
-    // krótkie wygładzanie; po zatrzymaniu przewijania ruch wygasa w ok. 0,3 s
-    state.p = Math.abs(d) < 0.0003 ? state.target : state.p + d * (1 - Math.exp(-dt / 90));
+  const frame = time => {
+    pending = 0;
+    const elapsed = last ? Math.max(1, time - last) : 16;
+    last = time;
+    state.target = progressFromScroll();
+    const previous = state.p;
+    const distance = state.target - previous;
+    state.p = !visible || Math.abs(distance) < 0.0003
+      ? state.target : previous + distance * (1 - Math.exp(-elapsed / 90));
     const moving = state.p !== state.target;
-    if (visible) { S.render(state.p); state.frames++; }
+
+    if (visible && (dirty || previous !== state.p || state.frames === 0)) {
+      dirty = false;
+      S.render(state.p);
+      if (++state.frames === 1) root.classList.add('scene-ready');
+      if (moving && q.get('gov') !== '0') {
+        slow += elapsed;
+        if (++slowFrames === 12) {
+          const average = slow / slowFrames;
+          slow = slowFrames = 0;
+          if (average > 42 && state.quality > .57) {
+            state.quality *= .8;
+            size();
+          }
+        }
+      }
+    }
     ui(state.p);
-    if (state.frames === 1) requestAnimationFrame(() => root.classList.add('scene-ready'));
-    // prosty regulator rozdzielczości: długie klatki podczas ruchu → niższa rozdzielczość
-    if (moving && dt > 0 && q.get('gov') !== '0') { slow += dt; slowFrames++; if (slowFrames >= 30) { const avg = slow / slowFrames; slow = slowFrames = 0; if (avg > 42 && state.quality > 0.56) { state.quality *= 0.8; size(); } } }
-    dirty = false;
-    if (moving) requestAnimationFrame(frame); else { running = false; last = 0; }
+    if (moving) kick();
+    else last = 0;
   };
-  function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
+  function kick() {
+    if (!pending) pending = requestAnimationFrame(frame);
+  }
   state.kick = kick;
-  state.show = p => { state.p = state.target = p; S.render(p); ui(p); };
-  addEventListener('scroll', () => { state.target = progressFromScroll(); kick(); }, { passive: true });
-  new ResizeObserver(size).observe(stage);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { dirty = true; kick(); } }).observe(stage);
-  canvas.addEventListener('webglcontextlost', ev => { ev.preventDefault(); goStatic('blad'); });
+  state.show = p => { state.p = state.target = clamp01(p); S.render(state.p); ui(state.p); };
+  addEventListener('scroll', kick, { passive: true, signal: controller.signal });
+  const resizeObserver = new ResizeObserver(size);
+  const visibilityObserver = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    dirty = visible;
+    kick();
+  });
+  resizeObserver.observe(stage);
+  visibilityObserver.observe(stage);
+  canvas.addEventListener('webglcontextlost', () => {
+    controller.abort();
+    resizeObserver.disconnect();
+    visibilityObserver.disconnect();
+    cancelAnimationFrame(pending);
+    S.dispose();
+    state.scene = null;
+    goStatic('blad');
+  }, { once: true });
   size();
 }
 

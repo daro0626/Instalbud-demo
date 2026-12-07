@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+
+import { makeHouse, wallPoint } from '../f/src/dom.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const read = p => readFileSync(join(root, p), 'utf8');
@@ -66,9 +68,9 @@ test('F: osie czasu strony i sceny są zgodne', () => {
 test('F: wersja statyczna, ograniczony ruch i brak WebGL są obsłużone', () => {
   const js = read('f/assets/js/f.js');
   assert.match(js, /prefers-reduced-motion: reduce/);
-  assert.match(js, /getContext\('webgl2'\) \|\| c\.getContext\('webgl'\)/);
+  assert.match(js, /getContext\('webgl2'\)/);
   assert.match(js, /webglcontextlost/);
-  assert.match(js, /\{ passive: true \}/);
+  assert.match(js, /\{ passive: true[, }]/);
   assert.doesNotMatch(js, /preventDefault\(\);?\s*\}\s*,\s*\{\s*passive:\s*false/);
   for (const f of ['start-wide', 'start-tall', 'final-wide', 'final-tall']) assert.ok(existsSync(join(root, `f/assets/img/${f}.webp`)), f);
 });
@@ -94,4 +96,32 @@ test('F: warianty A–E nie zostały zmienione przez prototyp F', () => {
     }
   }
   assert.doesNotMatch(read('index.html'), /href="f\//);
+});
+
+test('F1: wysokie przeszklenia szczytu mieszczą się między posadzką a połacią', () => {
+  const house = makeHouse();
+  const east = house.walls.find(({ name }) => name === 'E');
+  const gable = house.gables.find(({ name }) => name === 'GE');
+  const [terrace] = east.openings;
+  const [attic] = gable.openings;
+  assert.equal(terrace.y0, 0);
+  assert.ok(terrace.u1 - terrace.u0 >= 3.5);
+  assert.ok(attic.u1 - attic.u0 > 2);
+  assert.ok(house.y0 + attic.y0 >= house.yE);
+  for (const edge of [attic.u0, attic.u1]) {
+    const [x, y, z] = wallPoint(gable, edge, house.y0 + attic.y1, gable.t / 2);
+    assert.equal(x, house.X);
+    assert.ok(y < house.roofY(z));
+  }
+});
+
+test('F1: wariant o małym transferze wybiera mniejszy las i pomija mapy normalnych', () => {
+  const scene = read('f/src/krajobraz.mjs');
+  const labels = ['las', 'las-maly', 'niebo', 'trawa', 'grunt', 'trawa-normal', 'grunt-normal'];
+  const file = (label) => join(root, 'f/assets/landscape', label + '.webp');
+  for (const label of labels) assert.ok(statSync(file(label)).size > 0);
+  assert.ok(statSync(file('las-maly')).size < statSync(file('las')).size * .6);
+  assert.match(scene, /load\(tier === 'high' \? 'las' : 'las-maly'\)/);
+  assert.match(scene, /low \? null : load\('trawa-normal'/);
+  assert.match(scene, /low \? null : load\('grunt-normal'/);
 });

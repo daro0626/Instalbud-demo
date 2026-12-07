@@ -1,0 +1,86 @@
+[
+  {
+    "buf": [
+      864,
+      540
+    ],
+    "transfer": 1036786,
+    "items": [
+      {
+        "ms": 1.599999999627471,
+        "calls": 15,
+        "triangles": 88160,
+        "textures": 10,
+        "geometries": 18
+      },
+      {
+        "ms": 8483.400000000373,
+        "calls": 18,
+        "triangles": 96962,
+        "textures": 11,
+        "geometries": 24
+      },
+      {
+        "ms": 8302.199999999255,
+        "calls": 36,
+        "triangles": 105306,
+        "textures": 12,
+        "geometries": 26
+      },
+      {
+        "ms": 44,
+        "calls": 40,
+        "triangles": 115816,
+        "textures": 15,
+        "geometries": 28
+      }
+    ],
+    "mode": "baza",
+    "identical": true,
+    "different": true,
+    "errors": [],
+    "heap": 6078188
+  },
+  {
+    "buf": [
+      864,
+      540
+    ],
+    "transfer": 1235243,
+    "items": [
+      {
+        "ms": 15.100000001490116,
+        "calls": 20,
+        "triangles": 59540,
+        "textures": 12,
+        "geometries": 17
+      },
+      {
+        "ms": 6008.0999999996275,
+        "calls": 16,
+        "triangles": 67308,
+        "textures": 12,
+        "geometries": 22
+      },
+      {
+        "ms": 5669,
+        "calls": 39,
+        "triangles": 87328,
+        "textures": 13,
+        "geometries": 24
+      },
+      {
+        "ms": 5951.9000000003725,
+        "calls": 44,
+        "triangles": 92258,
+        "textures": 16,
+        "geometries": 26
+      }
+    ],
+    "mode": "wynik",
+    "identical": true,
+    "different": true,
+    "errors": [],
+    "heap": 6531296
+  }
+]
